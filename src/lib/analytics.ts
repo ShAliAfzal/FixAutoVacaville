@@ -6,10 +6,13 @@
  */
 export type ConversionEvent =
   | "phone_click"
+  | "cta_click"
   | "estimate_cta_click"
   | "estimate_form_start"
   | "estimate_form_submit"
   | "estimate_form_error"
+  | "appointment_form_submit"
+  | "appointment_form_error"
   | "directions_click"
   | "email_click"
   | "social_click"

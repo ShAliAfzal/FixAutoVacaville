@@ -79,11 +79,18 @@ export async function requireAdmin(roles?: AdminRole[]) {
   return session;
 }
 
+/** Secure cookies require HTTPS. IP/http staging must set AUTH_COOKIE_SECURE=false. */
+function cookieSecure() {
+  if (process.env.AUTH_COOKIE_SECURE === "false") return false;
+  if (process.env.AUTH_COOKIE_SECURE === "true") return true;
+  return process.env.NODE_ENV === "production";
+}
+
 export async function setSessionCookie(token: string) {
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     sameSite: "lax",
     path: "/",
     maxAge: MAX_AGE,
@@ -94,7 +101,7 @@ export async function clearSessionCookie() {
   const jar = await cookies();
   jar.set(COOKIE, "", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     sameSite: "lax",
     path: "/",
     maxAge: 0,
