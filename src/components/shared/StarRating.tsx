@@ -1,4 +1,6 @@
-let starUid = 0;
+"use client";
+
+import { useId } from "react";
 
 export function StarRating({
   rating = 4.7,
@@ -9,7 +11,7 @@ export function StarRating({
   size?: number;
   className?: string;
 }) {
-  const uid = `sr${++starUid}`;
+  const uid = useId().replace(/:/g, "");
   const full = Math.floor(rating);
   const partial = rating - full;
   return (

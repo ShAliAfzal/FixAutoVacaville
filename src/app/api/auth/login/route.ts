@@ -1,0 +1,85 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import {
+  checkLoginRateLimit,
+  createSessionToken,
+  hashIp,
+  homeForRole,
+  isAdminRole,
+  recordLoginAttempt,
+  setSessionCookie,
+  verifyPassword,
+  type AdminRole,
+} from "@/lib/auth";
+import { getClientIp } from "@/lib/geo";
+
+const schema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8).max(200),
+  portal: z.enum(["staff", "developer"]).default("staff"),
+});
+
+export async function POST(req: Request) {
+  const ipHash = hashIp(getClientIp(req));
+  if (!(await checkLoginRateLimit(ipHash))) {
+    return NextResponse.json(
+      { ok: false, error: "Too many attempts. Try again in 15 minutes." },
+      { status: 429 },
+    );
+  }
+
+  let json: unknown;
+  try {
+    json = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+  }
+
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) {
+    await recordLoginAttempt({ ipHash, success: false });
+    return NextResponse.json({ ok: false, error: "Invalid credentials." }, { status: 401 });
+  }
+
+  const portal = parsed.data.portal as AdminRole;
+  const user = await prisma.adminUser.findUnique({
+    where: { email: parsed.data.email.toLowerCase() },
+  });
+
+  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+    await recordLoginAttempt({ ipHash, email: parsed.data.email, success: false });
+    return NextResponse.json({ ok: false, error: "Invalid credentials." }, { status: 401 });
+  }
+
+  const role: AdminRole = isAdminRole(user.role) ? user.role : "staff";
+  if (role !== portal) {
+    await recordLoginAttempt({ ipHash, email: user.email, success: false });
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          portal === "developer"
+            ? "This login is for developer accounts only."
+            : "This login is for shop staff only. Use the developer sign-in for content tools.",
+      },
+      { status: 403 },
+    );
+  }
+
+  const token = await createSessionToken({
+    sub: user.id,
+    email: user.email,
+    name: user.name,
+    role,
+  });
+  await setSessionCookie(token);
+  await recordLoginAttempt({ ipHash, email: user.email, success: true });
+
+  return NextResponse.json({
+    ok: true,
+    name: user.name,
+    role,
+    redirectTo: homeForRole(role),
+  });
+}

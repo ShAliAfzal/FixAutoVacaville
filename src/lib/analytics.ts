@@ -31,4 +31,18 @@ export function track(event: ConversionEvent, payload: Payload = {}) {
   if (process.env.NODE_ENV === "development") {
     console.debug("[track]", event, payload);
   }
+  // Mirror into first-party analytics (dynamic import avoids SSR issues)
+  void import("@/lib/tracker").then(({ track: firstParty }) => {
+    const name =
+      event.includes("cta") || event.includes("click")
+        ? event.includes("cta")
+          ? "cta_click"
+          : "button_click"
+        : event.includes("form_submit")
+          ? "form_submit"
+          : event.includes("form_start")
+            ? "form_start"
+            : event;
+    firstParty(name, { conversionEvent: event, ...payload });
+  });
 }

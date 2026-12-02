@@ -45,6 +45,11 @@ export const business = {
   googleDirectionsUrl:
     "https://www.google.com/maps/dir/?api=1&destination=70+Peabody+Road,+Vacaville,+CA+95687",
   googleReviewsUrl: "https://maps.app.goo.gl/aC1UgQa7VZQkJRTPA",
+  /** California BAR Automotive Repair Dealer number (verify at search.dca.ca.gov). */
+  barLicense: "AR279951",
+  barLookupUrl: "https://search.dca.ca.gov/",
+  rentalPartner: "Enterprise",
+  rentalPartnerNote: "Enterprise rental coordination while your vehicle is in repair",
   brandUrl: "https://fixautousa.com/",
   brandLocationUrl:
     "https://fixautousa.com/locations/ca/vacaville/fix-auto-vacaville-24240/",
@@ -74,11 +79,11 @@ export const fullAddress = `${business.address.street}, ${business.address.city}
 export const nav = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/services" },
-  { label: "Collision Repair", href: "/services/collision-repair" },
-  { label: "Auto Body Repair", href: "/services/auto-body-repair" },
+  { label: "Blog", href: "/blog" },
+  { label: "Careers", href: "/careers" },
   { label: "About", href: "/about" },
   { label: "Reviews", href: "/reviews" },
   { label: "Contact", href: "/contact" },
 ] as const;
 
-export const estimateHref = "/contact#estimate";
+export const estimateHref = "/estimate";

@@ -61,8 +61,16 @@ export function ServicePage({ service }: { service: Service }) {
               source={`service_${service.slug}`}
               className="btn-primary"
             >
-              Request an Estimate
+              Book a Service
             </OpenEstimateButton>
+            <TrackedLink
+              href="/contact"
+              event="service_cta_click"
+              payload={{ location: `service_${service.slug}`, action: "contact" }}
+              className="btn-ghost-light"
+            >
+              Contact Us
+            </TrackedLink>
             <TrackedA
               href={business.phoneHref}
               event="phone_click"

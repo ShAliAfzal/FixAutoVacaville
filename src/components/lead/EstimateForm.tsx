@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { track } from "@/lib/analytics";
+import { getAttribution } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { services } from "@/lib/services";
 import { TrackedA } from "@/components/ui/TrackedLink";
@@ -67,10 +68,11 @@ export function EstimateForm({
     }
 
     try {
+      const attribution = getAttribution();
       const res = await fetch("/api/estimate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, ...attribution }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; delivered?: boolean };
 

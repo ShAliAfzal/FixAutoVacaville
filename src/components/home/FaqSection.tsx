@@ -4,11 +4,15 @@ import { FaqList } from "@/components/shared/FaqList";
 const homeFaqs = [
   {
     q: "How do I get a collision or auto body estimate?",
-    a: "Call (707) 898-7313, stop by 70 Peabody Road during business hours, or use the Request an Estimate form on this site. Photos of the damage help us prepare a preliminary estimate; an in-person look confirms the final plan.",
+    a: "Call (707) 898-7313, stop by 70 Peabody Road during business hours, or use our free photo estimate page. Photos of the damage help us prepare a preliminary estimate; an in-person look confirms the final plan.",
   },
   {
     q: "Do I have to use the body shop my insurance company recommends?",
-    a: "No. In California you may choose your repair shop. Tell your insurer you are using Fix Auto Vacaville and we will work with them on the claim.",
+    a: "No. In California you may choose your repair shop. Tell your insurer you are using Fix Auto Vacaville and we will work with them on the claim. Read our guide on choosing your repair shop for step-by-step wording.",
+  },
+  {
+    q: "Do you calibrate ADAS cameras and sensors after a repair?",
+    a: "When your vehicle needs camera, radar or sensor calibration after collision or glass work, we identify it in the estimate and coordinate the required procedures before delivery.",
   },
   {
     q: "How long does collision repair take?",
@@ -20,7 +24,7 @@ const homeFaqs = [
   },
   {
     q: "Do you offer oil changes or general mechanical repair?",
-    a: "No. Fix Auto Vacaville specializes in collision, auto body, paint, dent and auto glass repair, including the diagnostics that go with accident damage. For routine maintenance we recommend a trusted mechanical shop.",
+    a: "Yes. Along with collision and auto body repair, we offer maintenance services including oil changes, tires, brakes, batteries, suspension, transmission care, towing coordination, detailing and rental support. Call (707) 898-7313 or use the chat assistant to book.",
   },
   {
     q: "What are your hours and where are you located?",

@@ -43,9 +43,9 @@ export function Footer() {
         <div>
           <BrandLogo variant="white" size="xl" />
           <p className="mt-5 max-w-sm text-[0.95rem] leading-relaxed text-white/65">
-            Collision repair and auto body specialists at {business.address.street}. Insurance claims
-            handled, status updates by text, and repairs backed by the Fix Auto USA nationwide limited
-            lifetime warranty.
+            Collision repair, auto body and vehicle maintenance at {business.address.street}. Insurance
+            claims handled, status updates by text, and repairs backed by the Fix Auto USA nationwide
+            limited lifetime warranty.
           </p>
           <TrackedA
             href={business.googleMapsUrl}
@@ -86,6 +86,41 @@ export function Footer() {
               </li>
             ))}
             <li>
+              <Link href="/estimate" className="text-white/80 hover:text-white">
+                Photo estimate
+              </Link>
+            </li>
+            <li>
+              <Link href="/book" className="text-white/80 hover:text-white">
+                Book appointment
+              </Link>
+            </li>
+            <li>
+              <Link href="/es" className="text-white/80 hover:text-white">
+                Español
+              </Link>
+            </li>
+            <li>
+              <Link href="/peabody-auto-body" className="text-white/80 hover:text-white">
+                Peabody Auto Body
+              </Link>
+            </li>
+            <li>
+              <Link href="/financing" className="text-white/80 hover:text-white">
+                Payment options
+              </Link>
+            </li>
+            <li>
+              <Link href="/areas/fairfield" className="text-white/80 hover:text-white">
+                Near Fairfield
+              </Link>
+            </li>
+            <li>
+              <Link href="/guides/california-choose-your-repair-shop" className="text-white/80 hover:text-white">
+                Choose your shop
+              </Link>
+            </li>
+            <li>
               <Link href="/gallery" className="text-white/80 hover:text-white">
                 Gallery
               </Link>
@@ -101,13 +136,18 @@ export function Footer() {
         <div>
           <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/45">Services</h2>
           <ul className="mt-5 space-y-2.5">
-            {services.map((s) => (
+            {services.slice(0, 10).map((s) => (
               <li key={s.slug}>
                 <Link href={`/services/${s.slug}`} className="text-white/80 hover:text-white">
                   {s.name}
                 </Link>
               </li>
             ))}
+            <li>
+              <Link href="/services" className="font-bold text-blue-400 hover:text-blue-300">
+                All services
+              </Link>
+            </li>
           </ul>
         </div>
 
@@ -156,6 +196,11 @@ export function Footer() {
             <li className="flex gap-3">
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
               <span>{business.hoursSummary}</span>
+            </li>
+            <li className="text-sm text-white/65">
+              BAR #{business.barLicense}
+              <span className="mx-2 text-white/30">·</span>
+              {business.rentalPartner} rentals
             </li>
           </ul>
         </div>

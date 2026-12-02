@@ -14,8 +14,8 @@ export function ServicesOverview() {
           <SectionHeading
             id="services-heading"
             eyebrow="What we repair"
-            title="Collision and auto body services built around the claim - and the car"
-            lede="From full collision repair to paintless dent removal and windshield work, every service page is written for the decision you are actually making."
+            title="Collision repair and vehicle maintenance under one roof"
+            lede="From full collision repair and paint to oil changes, brakes, tires and detailing, every service page is written for the decision you are actually making."
           />
           <Link
             href="/services"

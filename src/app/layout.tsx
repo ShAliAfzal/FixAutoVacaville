@@ -1,13 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
-import { MobileCtaBar } from "@/components/layout/MobileCtaBar";
-import { LeadProvider } from "@/components/lead/LeadContext";
-import { EstimateDrawer } from "@/components/lead/EstimateDrawer";
-import { RevealObserver } from "@/components/ui/Reveal";
-import { JsonLd } from "@/components/ui/JsonLd";
-import { localBusinessJsonLd } from "@/lib/seo";
 import { SITE_URL, business } from "@/lib/site";
 import "./globals.css";
 
@@ -30,8 +22,11 @@ export const metadata: Metadata = {
     "collision repair Vacaville",
     "auto body shop Vacaville",
     "Fix Auto Vacaville",
+    "Peabody Auto Body",
     "paintless dent repair Vacaville",
     "car paint repair Vacaville",
+    "ADAS calibration Vacaville",
+    "photo estimate Vacaville",
   ],
   authors: [{ name: business.name }],
   creator: business.name,
@@ -53,7 +48,14 @@ export const metadata: Metadata = {
       "Collision repair and auto body shop in Vacaville, CA at 70 Peabody Road.",
   },
   robots: { index: true, follow: true },
-  alternates: { canonical: SITE_URL },
+  alternates: {
+    canonical: SITE_URL,
+    languages: {
+      "en-US": SITE_URL,
+      "es-US": `${SITE_URL}/es`,
+      "x-default": SITE_URL,
+    },
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },
@@ -74,8 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="en" className={`${manrope.variable} h-full`}>
-      <body className="min-h-full flex flex-col bg-paper font-sans text-ink antialiased">
-        <JsonLd data={localBusinessJsonLd()} />
+      <body className="min-h-full bg-paper font-sans text-ink antialiased">
         {gtmId ? (
           <script
             dangerouslySetInnerHTML={{
@@ -83,22 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             }}
           />
         ) : null}
-        <LeadProvider>
-          <a
-            href="#main"
-            className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-navy-900"
-          >
-            Skip to content
-          </a>
-          <Header />
-          <main id="main" className="flex-1 pb-20 md:pb-0">
-            {children}
-          </main>
-          <Footer />
-          <MobileCtaBar />
-          <EstimateDrawer />
-          <RevealObserver />
-        </LeadProvider>
+        {children}
       </body>
     </html>
   );

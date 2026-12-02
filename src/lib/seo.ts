@@ -12,13 +12,25 @@ export function buildMetadata(input: {
   path: string;
   image?: string;
   noIndex?: boolean;
+  /** BCP 47 locale for Open Graph, default en_US */
+  locale?: string;
+  /** hreflang map of locale -> absolute or site path */
+  languages?: Record<string, string>;
 }): Metadata {
   const url = `${SITE_URL}${input.path === "/" ? "" : input.path}`;
   const image = input.image ?? `${SITE_URL}/opengraph-image`;
+  const languages = input.languages ?? {
+    "en-US": url,
+    "es-US": `${SITE_URL}/es`,
+    "x-default": SITE_URL,
+  };
   return {
     title: { absolute: input.title },
     description: input.description,
-    alternates: { canonical: url },
+    alternates: {
+      canonical: url,
+      languages,
+    },
     robots: input.noIndex ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: {
       type: "website",
@@ -26,7 +38,7 @@ export function buildMetadata(input: {
       siteName: business.name,
       title: input.title,
       description: input.description,
-      locale: "en_US",
+      locale: input.locale ?? "en_US",
       images: [{ url: image, width: 1200, height: 630, alt: `${business.name} - ${business.tagline}` }],
     },
     twitter: {
@@ -78,11 +90,16 @@ export function localBusinessJsonLd() {
             closes: "17:00",
           },
         ],
-        areaServed: {
-          "@type": "City",
-          name: "Vacaville",
-          containedInPlace: { "@type": "State", name: "California" },
-        },
+        areaServed: [
+          {
+            "@type": "City",
+            name: "Vacaville",
+            containedInPlace: { "@type": "State", name: "California" },
+          },
+          { "@type": "City", name: "Fairfield" },
+          { "@type": "City", name: "Dixon" },
+          { "@type": "City", name: "Winters" },
+        ],
         parentOrganization: {
           "@type": "Organization",
           name: business.brand,
@@ -107,7 +124,13 @@ export function localBusinessJsonLd() {
   };
 }
 
-export function webPageJsonLd(input: { path: string; title: string; description: string; type?: string }) {
+export function webPageJsonLd(input: {
+  path: string;
+  title: string;
+  description: string;
+  type?: string;
+  inLanguage?: string;
+}) {
   const url = `${SITE_URL}${input.path === "/" ? "" : input.path}`;
   return {
     "@context": "https://schema.org",
@@ -118,7 +141,7 @@ export function webPageJsonLd(input: { path: string; title: string; description:
     description: input.description,
     isPartOf: { "@id": WEBSITE_ID },
     about: { "@id": ORG_ID },
-    inLanguage: "en-US",
+    inLanguage: input.inLanguage ?? "en-US",
   };
 }
 

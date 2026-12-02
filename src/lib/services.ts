@@ -1,3 +1,5 @@
+import { mechanicalServices } from "./mechanicalServices";
+
 export type Faq = { q: string; a: string };
 
 export type Service = {
@@ -30,7 +32,7 @@ export type Service = {
 
 const CITY = "Vacaville";
 
-export const services: Service[] = [
+const bodyServices: Service[] = [
   {
     slug: "collision-repair",
     name: "Collision Repair",
@@ -486,20 +488,106 @@ export const services: Service[] = [
       "Whether it was a fender bender on Nut Tree Parkway or a highway merge on I-80, bring the vehicle to our Vacaville shop before assuming it is fine. The inspection often saves money by catching issues before they compound.",
     faqs: [
       { q: "My car looks fine after a minor accident. Do I really need an inspection?", a: "If the impact was more than a tap, it is worth it. Bumper covers are designed to spring back and hide damage to the structure behind them, and sensor misalignment does not always trigger a warning. An inspection confirms whether anything needs attention." },
-      { q: "Is a diagnostic scan the same as a mechanical diagnosis?", a: "A post-collision scan focuses on fault codes and systems affected by an impact. It is not a general mechanical diagnosis for unrelated issues like check-engine lights from engine or emissions problems. We are a collision and body repair shop; for unrelated mechanical repairs we will point you to an appropriate specialist." },
+      { q: "Is a diagnostic scan the same as a mechanical diagnosis?", a: "A post-collision scan focuses on fault codes and systems affected by an impact. General mechanical diagnosis for oil, brakes, batteries and similar concerns is available through our maintenance services. Tell us what you are experiencing and we will route you to the right bay." },
       { q: "Will my insurance pay for the inspection?", a: "When an inspection is part of a claim estimate, it is typically part of the covered repair process. Contact us or your adjuster to confirm for your claim." },
-      { q: "Do you do general auto repair or oil changes?", a: "No. Fix Auto Vacaville specializes in collision, auto body, paint, dent and auto glass repair, including the diagnostics and alignment checks that go with accident repair. We do not perform routine maintenance such as oil changes." },
+      { q: "Do you do general auto repair or oil changes?", a: "Yes. In addition to collision and body work, Fix Auto Vacaville offers maintenance services such as oil changes, tires, brakes, batteries, suspension and more. Ask when you call or use the chat assistant to book." },
     ],
-    related: ["collision-repair", "windshield-repair", "auto-body-repair"],
+    related: ["collision-repair", "windshield-repair", "auto-body-repair", "adas-calibration"],
     schemaServiceType: "Post-collision vehicle inspection",
+  },
+  {
+    slug: "adas-calibration",
+    name: "ADAS Calibration & Safety Systems",
+    shortName: "ADAS",
+    navLabel: "ADAS Calibration",
+    title: "ADAS Calibration After Collision | Vacaville, CA",
+    description:
+      "ADAS calibration and post-collision safety system checks in Vacaville, CA. Camera, radar and sensor alignment after repairs at Fix Auto Vacaville. Call (707) 898-7313.",
+    primaryKeyword: "ADAS calibration Vacaville",
+    supportingKeywords: [
+      "ADAS recalibration after collision",
+      "camera calibration after windshield",
+      "radar sensor calibration Vacaville",
+      "post collision ADAS scan",
+    ],
+    intent: "commercial",
+    h1: "ADAS Calibration After Collision Repair",
+    heroKicker: "Safety systems",
+    heroLede:
+      "Modern vehicles rely on cameras, radar and sensors for braking, lane keeping and blind-spot alerts. After collision or glass work, those systems often need calibration so your car is safe again - not just pretty.",
+    heroImage: {
+      src: "/images/technician-using-precision-tool.jpg",
+      alt: "Technician using precision tools during vehicle repair",
+    },
+    secondaryImage: {
+      src: "/images/vehicle-interior-dashboard.jpg",
+      alt: "Vehicle dashboard and driver assistance display area",
+    },
+    cardSummary:
+      "Camera, radar and sensor checks after collision or windshield work so driver-assistance systems work as designed.",
+    problem: {
+      heading: "A perfect paint job is not enough if the sensors are wrong",
+      body: [
+        "Bumper covers, grilles, windshields and mirrors often house the hardware that powers automatic emergency braking, adaptive cruise and lane assistance. Impacts that look cosmetic can move mounts a few millimeters - enough to throw aiming off.",
+        "Skipping calibration can leave warning lights, failed inspections or, worse, systems that do not react when you need them. We identify ADAS-related work during the estimate and include it in the repair plan.",
+      ],
+    },
+    whatWeDo: {
+      heading: "How we handle ADAS-related repairs",
+      items: [
+        { title: "Identify equipped systems", body: "We note cameras, radar and ultrasonic sensors affected by the impact or glass replacement." },
+        { title: "Plan repair with calibration in mind", body: "Parts, aiming brackets and glass are written so insurance sees the full safety scope early." },
+        { title: "Post-repair verification", body: "After body or glass work, we coordinate the scans and calibrations your vehicle requires." },
+        { title: "Document for insurance", body: "Photo-supported notes help adjusters approve necessary safety procedures." },
+      ],
+    },
+    benefits: [
+      { title: "Safer return to the road", body: "Driver-assistance features are addressed as part of a complete repair." },
+      { title: "Fewer surprises later", body: "Calibration needs are flagged during estimating instead of at pickup." },
+      { title: "Insurance-ready documentation", body: "Clear line items reduce back-and-forth on supplements." },
+      { title: "One shop for body and safety", body: "Collision, glass and diagnostics stay coordinated under one roof." },
+    ],
+    process: [
+      { step: "Intake", detail: "We confirm vehicle year/make/model and which ADAS features are equipped." },
+      { step: "Estimate", detail: "Damage, parts and likely calibration procedures are documented together." },
+      { step: "Repair", detail: "Body, paint or glass work is completed to manufacturer-minded standards." },
+      { step: "Calibrate & verify", detail: "Required scans and calibrations are completed before delivery." },
+    ],
+    localNote:
+      "Vacaville commuters on I-80 and local drivers with late-model vehicles often need ADAS attention after even moderate impacts. Ask us about your vehicle when you request a photo estimate.",
+    faqs: [
+      {
+        q: "Do all cars need ADAS calibration after a repair?",
+        a: "No. It depends on the systems equipped and what was damaged or removed. Windshield replacements with forward cameras and bumper/radar work commonly require calibration. We confirm for your VIN during estimating.",
+      },
+      {
+        q: "Will insurance cover ADAS calibration?",
+        a: "When calibration is required to restore the vehicle after a covered loss, it is typically included in the claim. We document why it is needed.",
+      },
+      {
+        q: "Can I drive before calibration is done?",
+        a: "Some vehicles may show warnings or disable features until calibration is complete. We will tell you what is safe for your specific car.",
+      },
+    ],
+    related: ["post-collision-diagnostics", "windshield-repair", "collision-repair"],
+    schemaServiceType: "ADAS calibration and safety system repair",
   },
 ];
 
+export const services: Service[] = [...bodyServices, ...mechanicalServices];
+
 export const getService = (slug: string) => services.find((s) => s.slug === slug);
+
+export const bodyServiceNavItems = bodyServices.map((s) => ({
+  label: s.navLabel,
+  href: `/services/${s.slug}` as const,
+}));
 
 export const serviceNavItems = services.map((s) => ({
   label: s.navLabel,
   href: `/services/${s.slug}` as const,
 }));
+
+export { mechanicalServices, mechanicalServiceNavItems } from "./mechanicalServices";
 
 export { CITY };

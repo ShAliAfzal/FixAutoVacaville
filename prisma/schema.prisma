@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  /// staff = shop dashboard | developer = blog + careers only
+  role         String   @default("staff")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Lead {
+  id              String   @id @default(cuid())
+  name            String
+  email           String   @default("")
+  phone           String
+  service         String
+  source          String   @default("chatbot")
+  status          String   @default("new")
+  landingPage     String?
+  referrer        String?
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  deviceType      String?
+  browser         String?
+  os              String?
+  ipAddress       String?
+  country         String?
+  region          String?
+  city            String?
+  conversationJson String?
+  answersJson     String?
+  photosJson      String?
+  notes           String?
+  visitorId       String?
+  sessionId       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status])
+  @@index([service])
+  @@index([createdAt])
+  @@index([email])
+  @@index([country])
+}
+
+model Visitor {
+  id             String   @id
+  firstSeenAt    DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+  country        String?
+  region         String?
+  city           String?
+  deviceType     String?
+  browser        String?
+  os             String?
+  screenWidth    Int?
+  screenHeight   Int?
+  sessions       Session[]
+  events         AnalyticsEvent[]
+
+  @@index([lastSeenAt])
+}
+
+model Session {
+  id           String   @id
+  visitorId    String
+  visitor      Visitor  @relation(fields: [visitorId], references: [id])
+  startedAt    DateTime @default(now())
+  lastActiveAt DateTime @default(now())
+  landingPage  String?
+  referrer     String?
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+  utmContent   String?
+  utmTerm      String?
+  sourceType   String?
+  events       AnalyticsEvent[]
+
+  @@index([visitorId])
+  @@index([startedAt])
+}
+
+model AnalyticsEvent {
+  id         String   @id @default(cuid())
+  visitorId  String
+  visitor    Visitor  @relation(fields: [visitorId], references: [id])
+  sessionId  String
+  session    Session  @relation(fields: [sessionId], references: [id])
+  name       String
+  path       String?
+  title      String?
+  referrer   String?
+  payloadJson String?
+  createdAt  DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([path, createdAt])
+  @@index([sessionId])
+  @@index([visitorId, createdAt])
+  @@index([createdAt])
+}
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String
+  content     String
+  coverImage  String?
+  coverAlt    String?
+  category    String
+  authorName  String   @default("Fix Auto Vacaville")
+  published   Boolean  @default(false)
+  publishedAt DateTime?
+  readingMins Int      @default(5)
+  seoTitle    String?
+  seoDescription String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published, publishedAt])
+  @@index([category])
+}
+
+model JobPosting {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  department     String
+  location       String   @default("Vacaville, CA")
+  employmentType String   @default("Full-time")
+  shortDescription String
+  overview       String
+  responsibilities String
+  requirements   String
+  benefits       String
+  published      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  applications   CareerApplication[]
+
+  @@index([published])
+}
+
+model CareerApplication {
+  id           String   @id @default(cuid())
+  jobId        String?
+  job          JobPosting? @relation(fields: [jobId], references: [id])
+  position     String
+  name         String
+  email        String
+  phone        String
+  linkedinUrl  String?
+  portfolioUrl String?
+  coverLetter  String?
+  resumePath   String?
+  resumeName   String?
+  status       String   @default("new")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status])
+  @@index([position])
+  @@index([createdAt])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  ipHash    String
+  email     String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([ipHash, createdAt])
+}
