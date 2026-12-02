@@ -5,8 +5,12 @@ import Link from "next/link";
 import { business } from "@/lib/site";
 import { TrackedA } from "@/components/ui/TrackedLink";
 import { track } from "@/lib/analytics";
+import { useLead } from "@/components/lead/LeadContext";
 
 export function MobileCtaBar() {
+  const { mobileNavOpen } = useLead();
+  if (mobileNavOpen) return null;
+
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-navy-900/10 bg-paper/95 p-2.5 shadow-[0_-8px_30px_-12px_rgb(10_31_61_/_0.35)] backdrop-blur-md md:hidden">
       <div className="mx-auto grid max-w-lg grid-cols-3 gap-1.5">

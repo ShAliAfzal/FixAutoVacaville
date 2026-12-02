@@ -15,6 +15,8 @@ type LeadContextValue = {
   openLead: (source?: string) => void;
   closeLead: () => void;
   source: string;
+  mobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
 };
 
 const LeadContext = createContext<LeadContextValue | null>(null);
@@ -22,6 +24,7 @@ const LeadContext = createContext<LeadContextValue | null>(null);
 export function LeadProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState("header");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const openLead = useCallback((src = "header") => {
     setSource(src);
@@ -54,8 +57,8 @@ export function LeadProvider({ children }: { children: ReactNode }) {
   }, [open, closeLead]);
 
   const value = useMemo(
-    () => ({ open, openLead, closeLead, source }),
-    [open, openLead, closeLead, source],
+    () => ({ open, openLead, closeLead, source, mobileNavOpen, setMobileNavOpen }),
+    [open, openLead, closeLead, source, mobileNavOpen],
   );
 
   return <LeadContext.Provider value={value}>{children}</LeadContext.Provider>;

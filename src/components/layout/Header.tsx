@@ -32,13 +32,14 @@ const mobileNav = [
 ] as const;
 
 export function Header() {
-  const { openLead } = useLead();
+  const { openLead, mobileNavOpen, setMobileNavOpen } = useLead();
   const headerRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(88);
+  const mobileOpen = mobileNavOpen;
+  const setMobileOpen = setMobileNavOpen;
 
   useEffect(() => {
     setMounted(true);

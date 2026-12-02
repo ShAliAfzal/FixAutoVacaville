@@ -35,6 +35,7 @@ import {
 } from "@/lib/chatbot";
 import { getAttribution, track } from "@/lib/tracker";
 import { business } from "@/lib/site";
+import { useLead } from "@/components/lead/LeadContext";
 
 const TEASER_ROTATE_MS = 5500;
 
@@ -94,6 +95,7 @@ function progressFor(step: Step, qIndex: number, qTotal: number, contactIdx: num
 
 export function Chatbot() {
   const pathname = usePathname();
+  const { mobileNavOpen } = useLead();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("greeting");
   const [serviceId, setServiceId] = useState<ChatbotServiceId | null>(null);
@@ -182,8 +184,13 @@ export function Chatbot() {
     }
   }, [open, step, qIndex, contactIdx]);
 
+  useEffect(() => {
+    if (mobileNavOpen && open) setOpen(false);
+  }, [mobileNavOpen, open]);
+
   if (pathname?.startsWith("/admin")) return null;
   if (!teaser) return null;
+  if (mobileNavOpen) return null;
 
   function botSay(text: string) {
     setTyping(true);
