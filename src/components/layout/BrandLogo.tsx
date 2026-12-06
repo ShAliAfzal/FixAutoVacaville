@@ -51,7 +51,7 @@ export function BrandLogo({
       </span>
       {showLocation && (
         <span
-          className={`flex flex-col justify-center border-l pl-3 sm:pl-4 ${
+          className={`hidden flex-col justify-center border-l pl-3 sm:flex sm:pl-4 ${
             variant === "white" ? "border-white/25" : "border-navy-900/20"
           }`}
         >

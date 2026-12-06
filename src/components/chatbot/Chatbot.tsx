@@ -110,12 +110,15 @@ export function Chatbot() {
   const [teaserKey, setTeaserKey] = useState(0);
   // Start hidden to avoid covering the homepage hero form on first paint.
   const [showTeaserBubble, setShowTeaserBubble] = useState(false);
+  // Mobile: hide entire chatbot (launcher + teaser) until past hero CTAs.
+  const [showMobileLauncher, setShowMobileLauncher] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const pathService = pathname ? inferServiceFromPath(pathname) : null;
   // Pages where the teaser would cover a primary estimate CTA/form.
   const hideTeaserUntilScroll =
     pathname === "/" || pathname === "/estimate" || pathname === "/es";
+  const gateMobileUntilHeroCta = pathname === "/";
 
   const service = serviceId ? getChatbotService(serviceId) : null;
   const maintenanceServices = useMemo(
@@ -156,27 +159,57 @@ export function Chatbot() {
     return () => window.clearInterval(id);
   }, [open, pathService]);
 
-  // Hide the teaser bubble on estimate-heavy pages until the form is scrolled past.
+  // Hide teaser (and on mobile homepage, the whole chatbot) until the estimate
+  // submit button has been scrolled past, plus a little extra room.
   useEffect(() => {
-    if (!hideTeaserUntilScroll) {
-      setShowTeaserBubble(true);
-      return;
-    }
+    const mq = window.matchMedia("(max-width: 767px)");
+
     const update = () => {
-      const threshold =
-        pathname === "/estimate" || pathname === "/es"
-          ? Math.min(window.innerHeight * 0.85, 780)
-          : Math.min(window.innerHeight * 0.72, 620);
-      setShowTeaserBubble(window.scrollY > threshold);
+      const isMobile = mq.matches;
+
+      if (!hideTeaserUntilScroll) {
+        setShowTeaserBubble(true);
+        setShowMobileLauncher(true);
+        return;
+      }
+
+      const submitBtn = document.querySelector<HTMLElement>("[data-estimate-submit]");
+      let pastForm = false;
+      if (submitBtn) {
+        // Wait until submit is fully above the viewport, then ~120px more scroll.
+        pastForm = submitBtn.getBoundingClientRect().bottom < -120;
+      } else {
+        const heroCta = document.querySelector<HTMLElement>("[data-hero-cta]");
+        if (heroCta && gateMobileUntilHeroCta) {
+          pastForm = heroCta.getBoundingClientRect().bottom < -80;
+        } else {
+          const threshold =
+            pathname === "/estimate" || pathname === "/es"
+              ? Math.min(window.innerHeight * 1.05, 920)
+              : Math.min(window.innerHeight * 0.95, 820);
+          pastForm = window.scrollY > threshold;
+        }
+      }
+
+      if (isMobile && (gateMobileUntilHeroCta || pathname === "/estimate" || pathname === "/es")) {
+        setShowMobileLauncher(pastForm);
+        setShowTeaserBubble(pastForm);
+      } else {
+        setShowMobileLauncher(true);
+        setShowTeaserBubble(pastForm);
+      }
     };
+
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+    mq.addEventListener("change", update);
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      mq.removeEventListener("change", update);
     };
-  }, [hideTeaserUntilScroll, pathname]);
+  }, [hideTeaserUntilScroll, gateMobileUntilHeroCta, pathname]);
 
   useEffect(() => {
     if (open && (step === "questions" || step === "contact")) {
@@ -191,6 +224,9 @@ export function Chatbot() {
   if (pathname?.startsWith("/admin")) return null;
   if (!teaser) return null;
   if (mobileNavOpen) return null;
+  // Mobile homepage: keep chatbot fully hidden until the visitor passes hero CTAs.
+  // If the panel is already open, leave it visible so it doesn't vanish mid-chat.
+  if (gateMobileUntilHeroCta && !showMobileLauncher && !open) return null;
 
   function botSay(text: string) {
     setTyping(true);

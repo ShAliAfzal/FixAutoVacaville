@@ -254,7 +254,19 @@ export function AppointmentForm({ source = "book_page" }: { source?: string }) {
           "Request appointment"
         )}
       </button>
-      <p className="mt-3 text-center text-xs text-slate-500">
+      <p className="mt-3 text-center text-xs text-slate-600">
+        Want a confirmed slot now?{" "}
+        <TrackedA
+          href={business.googleCalendarBookingUrl}
+          event="calendar_book_click"
+          payload={{ location: "appointment_form" }}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-bold text-blue-600 hover:underline"
+        >
+          Book on Google Calendar
+        </TrackedA>
+        {" · "}
         Or start a{" "}
         <a href="/estimate" className="font-bold text-blue-600 hover:underline">
           photo estimate

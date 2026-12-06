@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Mail, Phone, RefreshCw, X } from "lucide-react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ExternalLink, Mail, Phone, RefreshCw, X } from "lucide-react";
 import {
   AdminPageHeader,
   BtnSecondary,
@@ -96,14 +97,25 @@ function parsePhotos(raw: string | null): string[] {
 }
 
 function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
+  const d = new Date(iso);
+  const date = d.toLocaleDateString(undefined, {
+    day: "2-digit",
     month: "short",
-    day: "numeric",
     year: "numeric",
+  });
+  const time = d.toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
+    second: "2-digit",
   });
+  return `${date}, ${time}`;
+}
+
+function photoLabel(file: string, index: number) {
+  const base = file.replace(/\.[^.]+$/, "");
+  // Hide long timestamp-hash filenames like 1796567828490-lo9u5theeh
+  if (/^\d{10,}-[a-z0-9]+$/i.test(base)) return `Photo ${index + 1}`;
+  return base.replace(/[-_]+/g, " ").trim() || `Photo ${index + 1}`;
 }
 
 function sourceLabel(source: string) {
@@ -118,6 +130,22 @@ function locationLabel(lead: Pick<Lead, "city" | "region" | "country">) {
 }
 
 export default function AdminLeadsPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="rounded-xl border border-line bg-paper px-4 py-6 text-sm text-slate-600">
+          Loading leads…
+        </p>
+      }
+    >
+      <AdminLeadsPageInner />
+    </Suspense>
+  );
+}
+
+function AdminLeadsPageInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -153,6 +181,40 @@ export default function AdminLeadsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Open lead detail when arriving from dashboard (?view=leadId).
+  useEffect(() => {
+    const viewId = searchParams.get("view");
+    if (!viewId) return;
+
+    let cancelled = false;
+    const openFromQuery = async () => {
+      const cached = items.find((l) => l.id === viewId);
+      if (cached) {
+        if (!cancelled) setSelected(cached);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/admin/leads?id=${encodeURIComponent(viewId)}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as { item: Lead };
+        if (!cancelled && data.item) setSelected(data.item);
+      } catch {
+        /* ignore */
+      }
+    };
+    void openFromQuery();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, items]);
+
+  function closeDetail() {
+    setSelected(null);
+    if (searchParams.get("view")) {
+      router.replace("/admin/leads", { scroll: false });
+    }
+  }
 
   async function updateStatus(id: string, status: string) {
     const res = await fetch("/api/admin/leads", {
@@ -315,7 +377,22 @@ export default function AdminLeadsPage() {
                       </SelectInput>
                     </div>
                   </Td>
-                  <Td className="text-xs text-slate-600">{formatWhen(lead.createdAt)}</Td>
+                  <Td className="text-xs text-slate-600">
+                    <span className="block font-semibold text-navy-900">
+                      {new Date(lead.createdAt).toLocaleDateString(undefined, {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </span>
+                    <span>
+                      {new Date(lead.createdAt).toLocaleTimeString(undefined, {
+                        hour: "numeric",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      })}
+                    </span>
+                  </Td>
                   <Td>
                     <button
                       type="button"
@@ -354,7 +431,9 @@ export default function AdminLeadsPage() {
         </div>
       </div>
 
-      {selected ? <LeadDetailDrawer lead={selected} onClose={() => setSelected(null)} onStatusChange={updateStatus} /> : null}
+      {selected ? (
+        <LeadDetailDrawer lead={selected} onClose={closeDetail} onStatusChange={updateStatus} />
+      ) : null}
     </>
   );
 }
@@ -571,16 +650,37 @@ function LeadDetailDrawer({
                 Damage photos
               </h3>
               <ul className="mt-3 space-y-2">
-                {photos.map((file) => (
-                  <li key={file}>
-                    <a
-                      href={`/api/admin/estimate-photos/${lead.id}?file=${encodeURIComponent(file)}`}
-                      className="block rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold text-blue-600 shadow-soft hover:bg-blue-50"
+                {photos.map((file, index) => {
+                  const href = `/api/admin/estimate-photos/${lead.id}?file=${encodeURIComponent(file)}`;
+                  return (
+                    <li
+                      key={file}
+                      className="flex items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2.5 shadow-soft"
                     >
-                      {file}
-                    </a>
-                  </li>
-                ))}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={href}
+                        alt=""
+                        className="h-12 w-12 shrink-0 rounded-lg object-cover ring-1 ring-line"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-navy-900">
+                          {photoLabel(file, index)}
+                        </p>
+                        <p className="text-xs text-slate-500">Opens in a new tab</p>
+                      </div>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-700 hover:bg-blue-100"
+                      >
+                        View
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ) : null}
@@ -589,7 +689,7 @@ function LeadDetailDrawer({
             <section>
               <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Notes</h3>
               <p className="mt-3 whitespace-pre-wrap rounded-2xl border border-line bg-paper p-4 text-sm text-charcoal">
-                {lead.notes}
+                {lead.notes.replace(/\u2014|\u2013/g, ", ")}
               </p>
             </section>
           ) : null}

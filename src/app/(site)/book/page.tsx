@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarDays, ExternalLink } from "lucide-react";
 import { business, fullAddress } from "@/lib/site";
 import { buildMetadata, faqJsonLd, webPageJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/ui/JsonLd";
@@ -10,7 +11,7 @@ import { TrackedA } from "@/components/ui/TrackedLink";
 const faqs = [
   {
     q: "Is this a confirmed appointment?",
-    a: "It is a request. We confirm a time window by phone during shop hours so bay capacity matches your visit.",
+    a: "Booking through Google Calendar reserves a real slot on our schedule. If you use the request form instead, we confirm a time window by phone during shop hours.",
   },
   {
     q: "Can I still send a photo estimate instead?",
@@ -55,16 +56,35 @@ export default function BookPage() {
           />
           <p className="eyebrow mb-4 text-blue-400">Schedule a visit</p>
           <h1 className="headline-lg text-white">Book an appointment in Vacaville</h1>
-          <p className="mt-4 text-lg text-white/75">
-            Prefer a confirmed shop visit over photos alone? Request a time for an in-person
-            estimate or drop-off at {fullAddress}.
+          <p className="mt-4 text-lg text-white/85">
+            Prefer a confirmed shop visit over photos alone? Pick a time on our Google Calendar, or
+            request a window for an in-person estimate or drop-off at {fullAddress}.
           </p>
+          <div className="mt-8">
+            <TrackedA
+              href={business.googleCalendarBookingUrl}
+              event="calendar_book_click"
+              payload={{ location: "book_hero" }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary"
+            >
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              Book on Google Calendar
+              <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </TrackedA>
+          </div>
         </div>
       </section>
 
       <Section tone="paper" labelledBy="book-form">
         <div className="container-x grid gap-10 lg:grid-cols-[1fr_0.9fr] lg:items-start">
           <div id="book-form">
+            <p className="mb-4 text-sm text-slate-600">
+              Prefer to message us instead of picking a calendar slot? Send a request below and we
+              will confirm by phone.
+            </p>
             <AppointmentForm />
           </div>
           <aside className="space-y-6 rounded-2xl border border-line bg-mist p-6 sm:p-7">
@@ -72,7 +92,7 @@ export default function BookPage() {
               id="book-side"
               eyebrow="What to expect"
               title="Estimate first, then bay time"
-              lede="We confirm availability by phone. Bring your claim number if you have one."
+              lede="Google Calendar confirms instantly. Form requests are confirmed by phone. Bring your claim number if you have one."
             />
             <ul className="space-y-3 text-sm text-slate-600">
               <li>
@@ -90,10 +110,21 @@ export default function BookPage() {
             </ul>
             <div className="flex flex-wrap gap-3">
               <TrackedA
+                href={business.googleCalendarBookingUrl}
+                event="calendar_book_click"
+                payload={{ location: "book_aside" }}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary !text-sm"
+              >
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                Open calendar
+              </TrackedA>
+              <TrackedA
                 href={business.phoneHref}
                 event="phone_click"
                 payload={{ location: "book_aside" }}
-                className="btn-primary !text-sm"
+                className="btn-ghost-dark !text-sm"
               >
                 Call {business.phone}
               </TrackedA>

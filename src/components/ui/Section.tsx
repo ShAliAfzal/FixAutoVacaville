@@ -60,7 +60,7 @@ export function SectionHeading({
       <Tag id={id} className={`headline-lg ${dark ? "text-white" : "text-navy-900"}`}>
         {title}
       </Tag>
-      {lede && <p className={`lede mt-5 ${dark ? "text-white/70" : ""}`}>{lede}</p>}
+      {lede && <p className={`lede mt-5 ${dark ? "text-white/85" : ""}`}>{lede}</p>}
     </div>
   );
 }

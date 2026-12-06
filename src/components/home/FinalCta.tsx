@@ -3,6 +3,7 @@ import { Phone } from "lucide-react";
 import { business } from "@/lib/site";
 import { TrackedA } from "@/components/ui/TrackedLink";
 import { QuickEstimateBar } from "@/components/lead/QuickEstimateBar";
+import { PhotoEstimateButton } from "@/components/lead/PhotoEstimateButton";
 
 export function FinalCta() {
   return (
@@ -21,7 +22,7 @@ export function FinalCta() {
         <h2 className="headline-lg mx-auto max-w-3xl text-white">
           Get a clear plan for your vehicle - today
         </h2>
-        <p className="mx-auto mt-5 max-w-xl text-lg text-white/70">
+        <p className="mx-auto mt-5 max-w-xl text-lg text-white/85">
           Leave your details below, call the shop, or stop by 70 Peabody Road during business hours.
           We will outline the repair and help with the insurance claim.
         </p>
@@ -30,7 +31,7 @@ export function FinalCta() {
           <QuickEstimateBar source="final_cta_inline" />
         </div>
 
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <TrackedA
             href={business.phoneHref}
             event="phone_click"
@@ -40,6 +41,11 @@ export function FinalCta() {
             <Phone className="h-4 w-4" aria-hidden="true" />
             Or call {business.phone}
           </TrackedA>
+          <PhotoEstimateButton
+            location="final_cta"
+            variant="light"
+            className="justify-center"
+          />
         </div>
       </div>
     </section>

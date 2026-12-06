@@ -7,6 +7,8 @@ import { getAttribution } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { services } from "@/lib/services";
 import { TrackedA } from "@/components/ui/TrackedLink";
+import { isValidVinFormat, normalizeVin, vinHelpText } from "@/lib/vin";
+import { PhotoAttachField } from "@/components/lead/PhotoAttachField";
 
 type Status = "idle" | "submitting" | "success" | "error";
 
@@ -14,6 +16,8 @@ const SERVICE_OPTIONS = [
   ...services.map((s) => s.name),
   "Not sure / Other",
 ];
+
+const MAX_ATTACHMENTS = 6;
 
 export function EstimateForm({
   source = "form",
@@ -26,6 +30,8 @@ export function EstimateForm({
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [started, setStarted] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [vin, setVin] = useState("");
 
   const markStart = () => {
     if (started) return;
@@ -44,36 +50,54 @@ export function EstimateForm({
       return;
     }
 
-    setStatus("submitting");
-    setMessage("");
+    const name = String(data.get("name") || "").trim();
+    const phone = String(data.get("phone") || "").trim();
+    const email = String(data.get("email") || "").trim();
+    const year = String(data.get("year") || "").trim();
+    const make = String(data.get("make") || "").trim();
+    const model = String(data.get("model") || "").trim();
+    const service = String(data.get("service") || "").trim();
+    const description = String(data.get("description") || "").trim();
+    const preferredContact = String(data.get("preferredContact") || "phone").trim();
+    const vinNorm = normalizeVin(vin);
 
-    const payload = {
-      name: String(data.get("name") || "").trim(),
-      phone: String(data.get("phone") || "").trim(),
-      email: String(data.get("email") || "").trim(),
-      year: String(data.get("year") || "").trim(),
-      make: String(data.get("make") || "").trim(),
-      model: String(data.get("model") || "").trim(),
-      service: String(data.get("service") || "").trim(),
-      description: String(data.get("description") || "").trim(),
-      preferredContact: String(data.get("preferredContact") || "phone").trim(),
-      source,
-    };
-
-    if (!payload.name || !payload.phone) {
+    if (!name || !phone) {
       setStatus("error");
       setMessage("Please add your name and a phone number so we can reach you.");
       track("estimate_form_error", { reason: "missing_required", source });
       return;
     }
 
+    if (vinNorm && !isValidVinFormat(vinNorm)) {
+      setStatus("error");
+      setMessage("VIN must be 17 characters and cannot include I, O, or Q. Leave blank if you do not have it yet.");
+      track("estimate_form_error", { reason: "invalid_vin", source });
+      return;
+    }
+
+    setStatus("submitting");
+    setMessage("");
+
     try {
       const attribution = getAttribution();
-      const res = await fetch("/api/estimate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, ...attribution }),
+      const body = new FormData();
+      body.set("name", name);
+      body.set("phone", phone);
+      body.set("email", email);
+      body.set("year", year);
+      body.set("make", make);
+      body.set("model", model);
+      if (vinNorm) body.set("vin", vinNorm);
+      body.set("service", service || "Not sure / Other");
+      body.set("description", description);
+      body.set("preferredContact", preferredContact);
+      body.set("source", source);
+      Object.entries(attribution).forEach(([k, v]) => {
+        if (v) body.set(k, String(v));
       });
+      photos.forEach((file) => body.append("photos", file));
+
+      const res = await fetch("/api/estimate", { method: "POST", body });
       const json = (await res.json()) as { ok?: boolean; error?: string; delivered?: boolean };
 
       if (!res.ok || !json.ok) {
@@ -83,10 +107,14 @@ export function EstimateForm({
       setStatus("success");
       track("estimate_form_submit", {
         source,
-        service: payload.service,
+        service,
         delivered: json.delivered ?? false,
+        photos: photos.length,
+        hasVin: Boolean(vinNorm),
       });
       form.reset();
+      setPhotos([]);
+      setVin("");
     } catch (err) {
       setStatus("error");
       setMessage(
@@ -199,6 +227,30 @@ export function EstimateForm({
         </div>
       </div>
 
+      <div>
+        <label className={label} htmlFor={`${id}-vin`}>
+          VIN #
+        </label>
+        <input
+          id={`${id}-vin`}
+          name="vin"
+          inputMode="text"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={20}
+          className={`${field} font-mono tracking-wider uppercase`}
+          placeholder="17-character VIN (recommended)"
+          value={vin}
+          onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
+          aria-describedby={`${id}-vin-help`}
+        />
+        <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
+          {vinHelpText(vin) ||
+            "Estimators use the VIN to pull exact parts and options. Usually on the dash near the windshield or the driver door jamb."}
+        </p>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor={`${id}-service`}>
@@ -245,6 +297,25 @@ export function EstimateForm({
         />
       </div>
 
+      <PhotoAttachField
+        photos={photos}
+        onChange={(next) => {
+          setPhotos(next);
+          markStart();
+        }}
+        onVinCaptured={(detected) => {
+          setVin(detected);
+          markStart();
+        }}
+        max={MAX_ATTACHMENTS}
+        captureSource={`${source}_guided_dialog`}
+        variant="light"
+        label="Damage photos"
+        optionalHint={`(optional, up to ${MAX_ATTACHMENTS})`}
+        captureHint="Open guided camera tool"
+        galleryHint="Choose from gallery"
+      />
+
       {/* Honeypot - visually and accessibly hidden */}
       <input
         type="text"
@@ -265,7 +336,12 @@ export function EstimateForm({
         </p>
       )}
 
-      <button type="submit" className="btn-primary w-full sm:w-auto" disabled={status === "submitting"}>
+      <button
+        type="submit"
+        data-estimate-submit
+        className="btn-primary w-full sm:w-auto"
+        disabled={status === "submitting"}
+      >
         {status === "submitting" ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -276,7 +352,7 @@ export function EstimateForm({
         )}
       </button>
 
-      <p className="text-xs leading-relaxed text-slate-400">
+      <p className="text-xs leading-relaxed text-slate-600">
         By submitting, you agree we may contact you about this estimate request. We do not sell your
         information. Prefer to talk now?{" "}
         <a href={business.phoneHref} className="font-semibold text-blue-600 hover:underline">

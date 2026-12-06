@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Menu, Phone, X, ChevronDown } from "lucide-react";
-import { business } from "@/lib/site";
+import { Camera, CalendarDays, Menu, Phone, X, ChevronDown } from "lucide-react";
+import { business, estimateHref } from "@/lib/site";
 import { bodyServiceNavItems, mechanicalServiceNavItems } from "@/lib/services";
 import { TrackedA } from "@/components/ui/TrackedLink";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -155,25 +155,28 @@ export function Header() {
           )}
           <div className="mt-4 grid gap-3">
             <Link
-              href="/estimate"
-              className="btn-primary w-full text-center"
+              href={estimateHref}
+              className="btn-ghost-light w-full justify-center"
               onClick={() => {
                 closeMobile();
                 track("cta_click", { location: "mobile_nav_photo" });
               }}
             >
+              <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
               Photo Estimate
             </Link>
-            <Link
-              href="/book"
-              className="btn-ghost-light w-full text-center"
-              onClick={() => {
-                closeMobile();
-                track("cta_click", { location: "mobile_nav_book" });
-              }}
+            <TrackedA
+              href={business.googleCalendarBookingUrl}
+              event="calendar_book_click"
+              payload={{ location: "mobile_nav_book" }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-ghost-light w-full justify-center"
+              onClick={closeMobile}
             >
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
               Book appointment
-            </Link>
+            </TrackedA>
             <button
               type="button"
               className="btn-ghost-light w-full"
@@ -303,24 +306,29 @@ export function Header() {
             )}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link
-              href="/estimate"
+              href={estimateHref}
               onClick={() => track("cta_click", { location: "header_photo" })}
-              className="btn-primary hidden !min-h-10 !px-3.5 !text-sm md:inline-flex"
+              className="btn-ghost-light !min-h-10 !gap-1.5 !px-2.5 !text-sm sm:!px-3.5"
             >
-              Photo Estimate
+              <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">Photo Estimate</span>
             </Link>
-            <Link
-              href="/book"
-              onClick={() => track("cta_click", { location: "header_book" })}
-              className="btn-ghost-light hidden !min-h-10 !border-white/25 !px-3.5 !text-sm md:inline-flex"
+            <TrackedA
+              href={business.googleCalendarBookingUrl}
+              event="calendar_book_click"
+              payload={{ location: "header_book" }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-ghost-light hidden !min-h-10 !gap-1.5 !px-3.5 !text-sm sm:inline-flex"
             >
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
               Book
-            </Link>
+            </TrackedA>
             <button
               type="button"
-              className="relative z-[80] inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/20 text-white xl:hidden"
+              className="relative z-[80] inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/40 text-white xl:hidden"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
               aria-label={mobileOpen ? "Close menu" : "Open menu"}

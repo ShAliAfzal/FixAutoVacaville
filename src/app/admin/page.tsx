@@ -4,6 +4,20 @@ import { prisma } from "@/lib/db";
 import { rangeFromPreset, getAnalyticsOverview } from "@/lib/analytics-server";
 import { AdminPageHeader, DataTable, KpiCard, Td, Th } from "@/components/admin/admin-ui";
 
+function formatDateTime(date: Date) {
+  const day = date.toLocaleDateString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const time = date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  return { day, time };
+}
+
 export default async function AdminOverviewPage() {
   await connection();
   const range = rangeFromPreset("30d");
@@ -97,64 +111,80 @@ export default async function AdminOverviewPage() {
               <Th>Name</Th>
               <Th>Service</Th>
               <Th>Status</Th>
-              <Th>Created</Th>
+              <Th>Date</Th>
+              <Th>Time</Th>
+              <Th>Action</Th>
             </tr>
           </thead>
           <tbody>
             {recentLeads.length === 0 ? (
               <tr>
-                <Td className="text-slate-600" colSpan={4}>
+                <Td className="text-slate-600" colSpan={6}>
                   No leads yet.
                 </Td>
               </tr>
             ) : (
-              recentLeads.map((lead) => (
-                <tr key={lead.id}>
-                  <Td>
-                    <span className="font-semibold text-navy-900">{lead.name}</span>
-                    <br />
-                    <span className="text-xs text-slate-600">{lead.email}</span>
-                  </Td>
-                  <Td>{lead.service}</Td>
-                  <Td>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-bold capitalize ${
-                        lead.status === "new"
-                          ? "border-sky-300 bg-sky-100 text-sky-900"
-                          : lead.status === "contacted"
-                            ? "border-amber-300 bg-amber-100 text-amber-950"
-                            : lead.status === "qualified"
-                              ? "border-violet-300 bg-violet-100 text-violet-950"
-                              : lead.status === "converted"
-                                ? "border-emerald-400 bg-emerald-100 text-emerald-950"
-                                : lead.status === "lost"
-                                  ? "border-rose-300 bg-rose-100 text-rose-950"
-                                  : "border-line bg-mist text-slate-700"
-                      }`}
-                    >
+              recentLeads.map((lead) => {
+                const when = formatDateTime(lead.createdAt);
+                return (
+                  <tr key={lead.id} className="hover:bg-mist/50">
+                    <Td>
+                      <span className="font-semibold text-navy-900">{lead.name}</span>
+                      {lead.email ? (
+                        <>
+                          <br />
+                          <span className="text-xs text-slate-600">{lead.email}</span>
+                        </>
+                      ) : null}
+                    </Td>
+                    <Td>{lead.service}</Td>
+                    <Td>
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-bold capitalize ${
                           lead.status === "new"
-                            ? "bg-sky-500"
+                            ? "border-sky-300 bg-sky-100 text-sky-900"
                             : lead.status === "contacted"
-                              ? "bg-amber-500"
+                              ? "border-amber-300 bg-amber-100 text-amber-950"
                               : lead.status === "qualified"
-                                ? "bg-violet-500"
+                                ? "border-violet-300 bg-violet-100 text-violet-950"
                                 : lead.status === "converted"
-                                  ? "bg-emerald-500"
+                                  ? "border-emerald-400 bg-emerald-100 text-emerald-950"
                                   : lead.status === "lost"
-                                    ? "bg-rose-500"
-                                    : "bg-slate-400"
+                                    ? "border-rose-300 bg-rose-100 text-rose-950"
+                                    : "border-line bg-mist text-slate-700"
                         }`}
-                      />
-                      {lead.status}
-                    </span>
-                  </Td>
-                  <Td className="text-xs text-slate-600">
-                    {lead.createdAt.toLocaleString()}
-                  </Td>
-                </tr>
-              ))
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            lead.status === "new"
+                              ? "bg-sky-500"
+                              : lead.status === "contacted"
+                                ? "bg-amber-500"
+                                : lead.status === "qualified"
+                                  ? "bg-violet-500"
+                                  : lead.status === "converted"
+                                    ? "bg-emerald-500"
+                                    : lead.status === "lost"
+                                      ? "bg-rose-500"
+                                      : "bg-slate-400"
+                          }`}
+                        />
+                        {lead.status}
+                      </span>
+                    </Td>
+                    <Td className="text-xs font-semibold text-navy-900">{when.day}</Td>
+                    <Td className="text-xs text-slate-600">{when.time}</Td>
+                    <Td>
+                      <Link
+                        href={`/admin/leads?view=${encodeURIComponent(lead.id)}`}
+                        className="text-sm font-semibold text-blue-600 hover:underline"
+                      >
+                        View
+                      </Link>
+                    </Td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </DataTable>

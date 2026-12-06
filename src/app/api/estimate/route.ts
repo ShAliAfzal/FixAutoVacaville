@@ -4,7 +4,7 @@ import path from "path";
 import { prisma } from "@/lib/db";
 import { getClientIp, lookupGeo } from "@/lib/geo";
 
-const MAX_PHOTOS = 4;
+const MAX_PHOTOS = 12;
 const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 
@@ -29,6 +29,24 @@ async function savePhotos(files: File[]) {
 }
 
 export async function POST(req: Request) {
+  try {
+    return await handleEstimatePost(req);
+  } catch (err) {
+    console.error("[api/estimate]", err);
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          err instanceof Error && err.message
+            ? err.message
+            : "Unable to save your estimate right now. Please call the shop.",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+async function handleEstimatePost(req: Request) {
   const contentType = req.headers.get("content-type") || "";
   let name = "";
   let phone = "";
@@ -52,6 +70,7 @@ export async function POST(req: Request) {
   let sessionId: string | undefined;
   let preferredDate = "";
   let preferredTime = "";
+  let vin = "";
   let photoFiles: File[] = [];
 
   try {
@@ -63,6 +82,7 @@ export async function POST(req: Request) {
       year = String(form.get("year") || "").trim();
       make = String(form.get("make") || "").trim();
       model = String(form.get("model") || "").trim();
+      vin = String(form.get("vin") || "").trim().toUpperCase().replace(/[\s-]/g, "");
       service = String(form.get("service") || "Not sure / Other").trim() || "Not sure / Other";
       description = String(form.get("description") || "").trim();
       preferredContact = String(form.get("preferredContact") || "phone").trim();
@@ -90,6 +110,7 @@ export async function POST(req: Request) {
       year = String(body.year || "").trim();
       make = String(body.make || "").trim();
       model = String(body.model || "").trim();
+      vin = String(body.vin || "").trim().toUpperCase().replace(/[\s-]/g, "");
       service = String(body.service || "Not sure / Other").trim() || "Not sure / Other";
       description = String(body.description || "").trim();
       preferredContact = String(body.preferredContact || "phone").trim();
@@ -124,11 +145,16 @@ export async function POST(req: Request) {
 
   const photos = await savePhotos(photoFiles);
   const vehicleBits = [year, make, model].filter(Boolean).join(" ").trim();
+  const notesWithVin =
+    vin && !description.toUpperCase().includes(vin)
+      ? [`VIN: ${vin}`, description].filter(Boolean).join("\n")
+      : description;
   const answers = [
+    vin ? { id: "vin", prompt: "VIN", answer: vin } : null,
     vehicleBits ? { id: "vehicle", prompt: "Vehicle", answer: vehicleBits } : null,
     preferredDate ? { id: "preferredDate", prompt: "Preferred date", answer: preferredDate } : null,
     preferredTime ? { id: "preferredTime", prompt: "Preferred time", answer: preferredTime } : null,
-    description ? { id: "notes", prompt: "Details", answer: description } : null,
+    notesWithVin ? { id: "notes", prompt: "Details", answer: notesWithVin } : null,
     photos.length
       ? { id: "photos", prompt: "Photos uploaded", answer: `${photos.length} photo(s)` }
       : null,
@@ -141,13 +167,18 @@ export async function POST(req: Request) {
   let region = geo.region || null;
   let city = geo.city || null;
   if (visitorId) {
-    const visitor = await prisma.visitor.findUnique({
-      where: { id: visitorId },
-      select: { country: true, region: true, city: true },
-    });
-    if (visitor?.country) country = visitor.country;
-    if (visitor?.region) region = visitor.region;
-    if (visitor?.city) city = visitor.city;
+    try {
+      const visitor = await prisma.visitor.findUnique({
+        where: { id: visitorId },
+        select: { country: true, region: true, city: true },
+      });
+      if (visitor?.country) country = visitor.country;
+      if (visitor?.region) region = visitor.region;
+      if (visitor?.city) city = visitor.city;
+    } catch (err) {
+      // Don't fail the lead if analytics Visitor table is unavailable
+      console.warn("[api/estimate] visitor lookup skipped:", err);
+    }
   }
 
   const lead = await prisma.lead.create({
@@ -173,7 +204,7 @@ export async function POST(req: Request) {
       sessionId,
       answersJson: answers.length ? JSON.stringify(answers) : null,
       photosJson: photos.length ? JSON.stringify(photos) : null,
-      notes: description || null,
+      notes: notesWithVin || null,
     },
   });
 
@@ -185,8 +216,9 @@ export async function POST(req: Request) {
     year,
     make,
     model,
+    vin: vin || undefined,
     service,
-    description,
+    description: notesWithVin,
     preferredContact,
     source,
     photoCount: photos.length,

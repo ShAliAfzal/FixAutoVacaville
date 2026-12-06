@@ -7,6 +7,13 @@ export async function GET(req: Request) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const url = new URL(req.url);
+  const id = (url.searchParams.get("id") || "").trim();
+  if (id) {
+    const item = await prisma.lead.findUnique({ where: { id } });
+    if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ item });
+  }
+
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
   const pageSize = Math.min(100, Math.max(10, Number(url.searchParams.get("pageSize") || 25)));
   const q = (url.searchParams.get("q") || "").trim();

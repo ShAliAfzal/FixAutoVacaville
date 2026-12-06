@@ -1,36 +1,49 @@
+import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 
 /**
- * Resolve relative SQLite paths against process.cwd().
- * IIS/HttpPlatformHandler often starts Node with a cwd that still matches the
- * site folder — but a relative `file:./data/...` can also fail if cwd drifts.
- * Absolute paths make production login/DB stable.
+ * SQLite path sync:
+ * - Prisma Migrate resolves `file:./dev.db` relative to `prisma/` → `prisma/dev.db`
+ * - Prisma Client resolves relative paths against `process.cwd()` → project-root `dev.db`
+ * Remap Client to `prisma/dev.db` so both tools share one database.
  */
 function resolveDatabaseUrl() {
   const raw = process.env.DATABASE_URL;
   if (!raw || !raw.startsWith("file:")) return;
 
   let filePath = raw.slice("file:".length);
-  // Prisma accepts file:/absolute and file:./relative
-  if (filePath.startsWith("//")) return;
+  if (filePath.startsWith("///")) filePath = filePath.slice(3);
+  else if (filePath.startsWith("//")) return;
 
   const isWinAbs = /^[A-Za-z]:[\\/]/.test(filePath);
   const isUnixAbs = filePath.startsWith("/");
-  if (isWinAbs || isUnixAbs) return;
+  if (isWinAbs || isUnixAbs) {
+    process.env.DATABASE_URL = `file:${filePath.replace(/\\/g, "/")}`;
+    return;
+  }
 
-  const abs = path.resolve(/*turbopackIgnore: true*/ process.cwd(), filePath);
-  process.env.DATABASE_URL = `file:${abs}`;
+  const cwd = /*turbopackIgnore: true*/ process.cwd();
+  const basename = path.basename(filePath) || "dev.db";
+  const prismaDb = path.join(cwd, "prisma", basename);
+  const cwdDb = path.resolve(cwd, filePath);
+
+  const chosen =
+    fs.existsSync(/*turbopackIgnore: true*/ prismaDb) ? prismaDb : cwdDb;
+
+  process.env.DATABASE_URL = `file:${chosen.replace(/\\/g, "/")}`;
 }
 
 resolveDatabaseUrl();
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export const prisma =
+const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+
+export { prisma };

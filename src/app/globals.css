@@ -92,7 +92,7 @@
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-navy-900 px-6 text-[0.95rem] font-bold text-white transition-[transform,background-color,color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:bg-navy-800 active:scale-[0.98];
   }
   .btn-ghost-light {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-white/25 bg-white/5 px-6 text-[0.95rem] font-bold text-white backdrop-blur-sm transition-[transform,background-color,color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:border-white/50 hover:bg-white/10 active:scale-[0.98];
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-white/40 bg-white/10 px-6 text-[0.95rem] font-bold text-white backdrop-blur-sm transition-[transform,background-color,color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:border-white/60 hover:bg-white/15 active:scale-[0.98];
   }
   .btn-ghost-dark {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-navy-900/15 bg-transparent px-6 text-[0.95rem] font-bold text-navy-900 transition-[transform,background-color,color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:border-navy-900/40 hover:bg-navy-900/5 active:scale-[0.98];

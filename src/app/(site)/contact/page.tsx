@@ -38,9 +38,9 @@ export default function ContactPage() {
           <h1 className="headline-lg max-w-3xl text-white">
             Request an estimate or call the shop
           </h1>
-          <p className="mt-5 max-w-2xl text-lg text-white/70">
-            Send vehicle details and a short description of the damage. Prefer to talk now? Call{" "}
-            {business.phone} during business hours.
+          <p className="mt-5 max-w-2xl text-lg text-white/85">
+            Send vehicle details, VIN if you have it, and photos of the damage. Prefer to talk now?
+            Call {business.phone} during business hours.
           </p>
         </div>
       </section>
@@ -131,8 +131,8 @@ export default function ContactPage() {
           >
             <h2 className="headline-md text-navy-900">Estimate request</h2>
             <p className="mt-3 text-slate-600">
-              Fields marked with * are required. Photos can be discussed after we contact you - or
-              email them to {business.email}.
+              Fields marked with * are required. Add photos with the attachments button below, or
+              email extras to {business.email}. A VIN helps us prepare a more accurate estimate.
             </p>
             <div className="mt-8">
               <EstimateForm source="contact_page" />

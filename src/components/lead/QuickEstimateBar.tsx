@@ -1,12 +1,15 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ChangeEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CheckCircle2, Loader2, Phone, ShieldCheck, Camera, X } from "lucide-react";
+import { CheckCircle2, Loader2, Phone, ShieldCheck } from "lucide-react";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { TrackedA } from "@/components/ui/TrackedLink";
+import { isValidVinFormat, normalizeVin, vinHelpText } from "@/lib/vin";
+import { compressImageFile } from "@/lib/imageCompress";
+import { PhotoAttachField } from "@/components/lead/PhotoAttachField";
 
 type Status = "idle" | "submitting" | "success" | "error";
 type Locale = "en" | "es";
@@ -15,6 +18,8 @@ type Props = {
   source?: string;
   variant?: "hero" | "cta";
   showPhotos?: boolean;
+  /** Guided capture dialog. Off for estimate-page quick request. */
+  allowCapture?: boolean;
   /** When "es", all visible form copy is Spanish (used on /es only). */
   locale?: Locale;
 };
@@ -30,9 +35,18 @@ const copy = {
     phonePlaceholder: "(707) 555-0100",
     vehicle: "Vehicle",
     vehiclePlaceholder: "Year / make / model",
+    vin: "VIN #",
+    vinPlaceholder: "17-character VIN",
+    vinHelp:
+      "Needed for an accurate estimate. Find it on the dash near the windshield or driver door jamb.",
+    vinInvalid: "VIN must be 17 characters (no I, O, or Q). Leave blank if unavailable.",
     photosLabel: "Damage photos",
-    photosOptional: "(optional, up to 4)",
-    photosAdd: "Add photos for a faster estimate",
+    photosOptional: "(optional, up to 6)",
+    photosCapture: "Capture photos",
+    photosCaptureHint: "Open guided camera tool",
+    photosGallery: "Add photos",
+    photosGalleryHint: "Choose from your phone or computer",
+    photosSizeHint: "JPG, PNG, WebP, or HEIC. Up to 6 photos, 6 MB each.",
     photosSelected: (n: number) => `${n} photo(s) selected`,
     removePhoto: (name: string) => `Remove ${name}`,
     submit: "Get my estimate",
@@ -46,6 +60,7 @@ const copy = {
     namePhShort: "Your name *",
     phonePhShort: "Phone *",
     vehicleSr: "Vehicle year, make, model",
+    vinSr: "Vehicle VIN number",
     preferTalk: `Prefer to talk? Call ${business.phone}. Ask about payment options for deductibles.`,
     successTitle: "Request received",
     successBody: "We will follow up during shop hours. For faster help, call now.",
@@ -65,9 +80,18 @@ const copy = {
     phonePlaceholder: "(707) 555-0100",
     vehicle: "Vehículo",
     vehiclePlaceholder: "Año / marca / modelo",
+    vin: "VIN #",
+    vinPlaceholder: "VIN de 17 caracteres",
+    vinHelp:
+      "Necesario para un estimado preciso. En el tablero o en la puerta del conductor.",
+    vinInvalid: "El VIN debe tener 17 caracteres (sin I, O ni Q). Déjelo en blanco si no lo tiene.",
     photosLabel: "Fotos del daño",
-    photosOptional: "(opcional, hasta 4)",
-    photosAdd: "Agregue fotos para un estimado más rápido",
+    photosOptional: "(opcional, hasta 6)",
+    photosCapture: "Tomar fotos",
+    photosCaptureHint: "Abrir cámara guiada",
+    photosGallery: "Agregar fotos",
+    photosGalleryHint: "Elegir del teléfono o la computadora",
+    photosSizeHint: "JPG, PNG, WebP o HEIC. Hasta 6 fotos, 6 MB cada una.",
     photosSelected: (n: number) =>
       n === 1 ? "1 foto seleccionada" : `${n} fotos seleccionadas`,
     removePhoto: (name: string) => `Quitar ${name}`,
@@ -82,6 +106,7 @@ const copy = {
     namePhShort: "Su nombre *",
     phonePhShort: "Teléfono *",
     vehicleSr: "Año, marca y modelo del vehículo",
+    vinSr: "Número VIN del vehículo",
     preferTalk: `¿Prefiere hablar? Llame al ${business.phone}. Pregunte por opciones de pago del deducible.`,
     successTitle: "Solicitud recibida",
     successBody: "Le contactaremos en horario de tienda. Para ayuda más rápida, llame ahora.",
@@ -98,6 +123,7 @@ export function QuickEstimateBar({
   source = "final_cta_inline",
   variant = "cta",
   showPhotos = true,
+  allowCapture = true,
   locale = "en",
 }: Props) {
   const id = useId();
@@ -106,6 +132,7 @@ export function QuickEstimateBar({
   const [message, setMessage] = useState("");
   const [started, setStarted] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [vin, setVin] = useState("");
   const isHero = variant === "hero";
 
   const markStart = () => {
@@ -113,16 +140,6 @@ export function QuickEstimateBar({
     setStarted(true);
     track("estimate_form_start", { source, locale });
   };
-
-  function onPhotosChange(e: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []).slice(0, 4);
-    setPhotos(files);
-    markStart();
-  }
-
-  function removePhoto(index: number) {
-    setPhotos((prev) => prev.filter((_, i) => i !== index));
-  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -137,11 +154,19 @@ export function QuickEstimateBar({
     const name = String(data.get("name") || "").trim();
     const phone = String(data.get("phone") || "").trim();
     const vehicle = String(data.get("vehicle") || "").trim();
+    const vinNorm = normalizeVin(vin);
 
     if (!name || !phone) {
       setStatus("error");
       setMessage(t.missingRequired);
       track("estimate_form_error", { reason: "missing_required", source, locale });
+      return;
+    }
+
+    if (vinNorm && !isValidVinFormat(vinNorm)) {
+      setStatus("error");
+      setMessage(t.vinInvalid);
+      track("estimate_form_error", { reason: "invalid_vin", source, locale });
       return;
     }
 
@@ -153,14 +178,26 @@ export function QuickEstimateBar({
       const body = new FormData();
       body.set("name", name);
       body.set("phone", phone);
-      body.set("description", vehicle ? `${t.vehiclePrefix}: ${vehicle}` : "");
+      if (vinNorm) body.set("vin", vinNorm);
+      body.set(
+        "description",
+        [
+          vinNorm ? `VIN: ${vinNorm}` : "",
+          vehicle ? `${t.vehiclePrefix}: ${vehicle}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      );
       body.set("service", "Not sure / Other");
       body.set("preferredContact", "phone");
       body.set("source", source);
       Object.entries(attribution).forEach(([k, v]) => {
         if (v) body.set(k, String(v));
       });
-      photos.forEach((file) => body.append("photos", file));
+      for (const [i, file] of photos.entries()) {
+        const compressed = await compressImageFile(file, `quick-${i + 1}`);
+        body.append("photos", compressed, compressed.name);
+      }
 
       const res = await fetch("/api/estimate", { method: "POST", body });
       const json = (await res.json()) as { ok?: boolean; error?: string; delivered?: boolean };
@@ -172,9 +209,11 @@ export function QuickEstimateBar({
         locale,
         delivered: json.delivered ?? false,
         photos: photos.length,
+        hasVin: Boolean(vinNorm),
       });
       form.reset();
       setPhotos([]);
+      setVin("");
     } catch (err) {
       setStatus("error");
       setMessage(err instanceof Error ? err.message : t.networkError);
@@ -183,54 +222,30 @@ export function QuickEstimateBar({
   }
 
   const photoField = (
-    <div>
-      <label className={`mb-1.5 block text-xs font-bold ${isHero ? "text-charcoal" : "text-white/80"}`}>
-        {t.photosLabel} <span className="font-medium opacity-70">{t.photosOptional}</span>
-      </label>
-      <label
-        htmlFor={`${id}-photos`}
-        className={
-          isHero
-            ? "flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-blue-300 bg-blue-50/70 px-3.5 py-3 transition hover:bg-blue-50"
-            : "flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-white/25 bg-white/5 px-3.5 py-3 transition hover:bg-white/10"
-        }
-      >
-        <Camera className={`h-5 w-5 shrink-0 ${isHero ? "text-blue-600" : "text-blue-300"}`} />
-        <span className={`text-sm font-semibold ${isHero ? "text-navy-900" : "text-white"}`}>
-          {photos.length ? t.photosSelected(photos.length) : t.photosAdd}
-        </span>
-      </label>
-      <input
-        id={`${id}-photos`}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-        multiple
-        className="sr-only"
-        onChange={onPhotosChange}
-      />
-      {photos.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {photos.map((file, i) => (
-            <li
-              key={`${file.name}-${i}`}
-              className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-semibold ${
-                isHero ? "bg-mist text-navy-900" : "bg-white/10 text-white"
-              }`}
-            >
-              <span className="truncate">{file.name}</span>
-              <button
-                type="button"
-                aria-label={t.removePhoto(file.name)}
-                onClick={() => removePhoto(i)}
-                className="rounded-full p-0.5 hover:bg-black/10"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    <PhotoAttachField
+      photos={photos}
+      onChange={(next) => {
+        setPhotos(next);
+        markStart();
+      }}
+      onVinCaptured={(detected) => {
+        setVin(detected);
+        markStart();
+      }}
+      max={6}
+      allowCapture={allowCapture}
+      captureSource={`${source}_guided_dialog`}
+      variant={isHero ? "light" : "dark"}
+      label={t.photosLabel}
+      optionalHint={t.photosOptional}
+      captureTitle={t.photosCapture}
+      captureHint={t.photosCaptureHint}
+      galleryTitle={t.photosGallery}
+      galleryHint={t.photosGalleryHint}
+      sizeHint={t.photosSizeHint}
+      selectedLabel={t.photosSelected}
+      removeLabel={t.removePhoto}
+    />
   );
 
   if (status === "success") {
@@ -271,7 +286,7 @@ export function QuickEstimateBar({
           <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-blue-400" aria-hidden="true" />
           <div>
             <p className="text-lg font-extrabold text-white">{t.successTitle}</p>
-            <p className="mt-1 text-sm text-white/70">{t.successBody}</p>
+            <p className="mt-1 text-sm text-white/85">{t.successBody}</p>
             <TrackedA
               href={business.phoneHref}
               event="phone_click"
@@ -289,7 +304,7 @@ export function QuickEstimateBar({
 
   if (isHero) {
     const field =
-      "w-full rounded-xl border border-line bg-mist px-3.5 py-3.5 text-[0.95rem] font-medium text-navy-900 outline-none placeholder:font-normal placeholder:text-slate-400 transition focus:border-blue-500 focus:bg-paper focus:ring-4 focus:ring-blue-500/15";
+      "w-full rounded-xl border border-line bg-mist px-3.5 py-3.5 text-[0.95rem] font-medium text-navy-900 outline-none placeholder:font-normal placeholder:text-slate-500 transition focus:border-blue-500 focus:bg-paper focus:ring-4 focus:ring-blue-500/15";
 
     return (
       <form
@@ -354,6 +369,28 @@ export function QuickEstimateBar({
               placeholder={t.vehiclePlaceholder}
             />
           </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-charcoal" htmlFor={`${id}-vin`}>
+              {t.vin}
+            </label>
+            <input
+              id={`${id}-vin`}
+              name="vin"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={20}
+              className={`${field} font-mono tracking-wider uppercase`}
+              placeholder={t.vinPlaceholder}
+              value={vin}
+              onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
+              aria-describedby={`${id}-vin-help`}
+            />
+            <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              {vinHelpText(vin) || t.vinHelp}
+            </p>
+          </div>
           {showPhotos ? photoField : null}
 
           <input
@@ -377,6 +414,7 @@ export function QuickEstimateBar({
 
           <button
             type="submit"
+            data-estimate-submit
             className="btn-primary w-full !min-h-12 text-base shadow-[0_14px_28px_-10px_rgb(26_95_214_/_0.75)]"
             disabled={status === "submitting"}
           >
@@ -391,9 +429,16 @@ export function QuickEstimateBar({
           </button>
           <p className="text-center text-[0.7rem] leading-relaxed text-slate-500">
             {t.preferVisit}{" "}
-            <Link href="/book" className="font-semibold text-blue-600 hover:underline">
+            <TrackedA
+              href={business.googleCalendarBookingUrl}
+              event="calendar_book_click"
+              payload={{ location: source }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-blue-600 hover:underline"
+            >
               {t.book}
-            </Link>
+            </TrackedA>
             {" · "}
             <Link href="/financing" className="font-semibold text-blue-600 hover:underline">
               {t.payment}
@@ -406,7 +451,7 @@ export function QuickEstimateBar({
   }
 
   const field =
-    "w-full rounded-md border border-white/15 bg-navy-950/55 px-3.5 py-3 text-[0.95rem] text-white outline-none placeholder:text-white/40 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30";
+    "w-full rounded-md border border-white/15 bg-navy-950/55 px-3.5 py-3 text-[0.95rem] text-white outline-none placeholder:text-white/65 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30";
 
   return (
     <form
@@ -459,6 +504,29 @@ export function QuickEstimateBar({
         </div>
       </div>
 
+      <div className="mt-3">
+        <label className="sr-only" htmlFor={`${id}-vin`}>
+          {t.vinSr}
+        </label>
+        <input
+          id={`${id}-vin`}
+          name="vin"
+          inputMode="text"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={20}
+          className={`${field} font-mono tracking-wider uppercase`}
+          placeholder={t.vinPlaceholder}
+          value={vin}
+          onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
+          aria-describedby={`${id}-vin-help-cta`}
+        />
+        <p id={`${id}-vin-help-cta`} className="mt-1.5 text-xs text-white/80">
+          {vinHelpText(vin) || t.vinHelp}
+        </p>
+      </div>
+
       {showPhotos ? <div className="mt-3">{photoField}</div> : null}
 
       <input
@@ -481,8 +549,13 @@ export function QuickEstimateBar({
       )}
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-white/55">{t.preferTalk}</p>
-        <button type="submit" className="btn-primary shrink-0" disabled={status === "submitting"}>
+        <p className="text-xs text-white/80">{t.preferTalk}</p>
+        <button
+          type="submit"
+          data-estimate-submit
+          className="btn-primary shrink-0"
+          disabled={status === "submitting"}
+        >
           {status === "submitting" ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

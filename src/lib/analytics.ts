@@ -17,7 +17,11 @@ export type ConversionEvent =
   | "email_click"
   | "social_click"
   | "reviews_link_click"
-  | "service_cta_click";
+  | "service_cta_click"
+  | "guided_estimate_start"
+  | "guided_camera_start"
+  | "guided_photo_capture"
+  | "calendar_book_click";
 
 type Payload = Record<string, string | number | boolean | undefined>;
 

@@ -76,7 +76,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/45">Explore</h2>
+          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/75">Explore</h2>
           <ul className="mt-5 space-y-2.5">
             {nav.map((item) => (
               <li key={item.href}>
@@ -126,6 +126,11 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/accessibility" className="text-white/80 hover:text-white">
+                Accessibility
+              </Link>
+            </li>
+            <li>
               <Link href="/privacy" className="text-white/80 hover:text-white">
                 Privacy Policy
               </Link>
@@ -134,7 +139,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/45">Services</h2>
+          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/75">Services</h2>
           <ul className="mt-5 space-y-2.5">
             {services.slice(0, 10).map((s) => (
               <li key={s.slug}>
@@ -152,7 +157,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/45">Visit & call</h2>
+          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white/75">Visit & call</h2>
           <ul className="mt-5 space-y-4 text-[0.95rem] text-white/80">
             <li className="flex gap-3">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />

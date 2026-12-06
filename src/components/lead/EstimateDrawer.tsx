@@ -1,15 +1,22 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { EstimateForm } from "./EstimateForm";
 import { useLead } from "./LeadContext";
 import { business } from "@/lib/site";
 
 export function EstimateDrawer() {
+  const pathname = usePathname();
   const { open, closeLead, source } = useLead();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  // Estimate page already has guided capture + forms; don't stack the drawer on top.
+  useEffect(() => {
+    if (pathname === "/estimate" && open) closeLead();
+  }, [pathname, open, closeLead]);
 
   useEffect(() => {
     if (open) closeRef.current?.focus();

@@ -95,14 +95,18 @@ const emptyJobForm = {
 };
 
 function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
+  const d = new Date(iso);
+  const date = d.toLocaleDateString(undefined, {
+    day: "2-digit",
     month: "short",
-    day: "numeric",
     year: "numeric",
+  });
+  const time = d.toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
+    second: "2-digit",
   });
+  return `${date}, ${time}`;
 }
 
 function positionLabel(app: Application) {
@@ -502,7 +506,7 @@ export default function AdminCareersPage() {
                             {app.resumeName || "Download"}
                           </a>
                         ) : (
-                          <span className="text-xs text-slate-600">—</span>
+                          <span className="text-xs text-slate-600">None</span>
                         )}
                       </Td>
                       <Td className="text-xs text-slate-600">{formatWhen(app.createdAt)}</Td>

@@ -53,6 +53,8 @@ export const business = {
   brandUrl: "https://fixautousa.com/",
   brandLocationUrl:
     "https://fixautousa.com/locations/ca/vacaville/fix-auto-vacaville-24240/",
+  /** Google Appointment Schedule — book a shop visit directly */
+  googleCalendarBookingUrl: "https://calendar.app.google/rwadK2fBscU6p7To8",
   mapEmbedUrl:
     "https://www.google.com/maps?q=70+Peabody+Road,+Vacaville,+CA+95687&output=embed",
   social: [
