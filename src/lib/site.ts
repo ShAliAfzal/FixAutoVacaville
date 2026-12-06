@@ -47,9 +47,9 @@ export const business = {
   googleReviewsUrl: "https://maps.app.goo.gl/aC1UgQa7VZQkJRTPA",
   /**
    * California BAR Automotive Repair Dealer number (verify at search.dca.ca.gov).
-   * Hidden site-wide when empty. Set to e.g. "AR279951" to show everywhere.
+   * Hidden site-wide when empty. Set BAR_LICENSE in .env (e.g. AR279951) to show.
    */
-  barLicense: "",
+  barLicense: (process.env.BAR_LICENSE ?? "").trim(),
   barLookupUrl: "https://search.dca.ca.gov/",
   rentalPartner: "Enterprise",
   rentalPartnerNote: "Enterprise rental coordination while your vehicle is in repair",
