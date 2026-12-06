@@ -45,8 +45,15 @@ export const business = {
   googleDirectionsUrl:
     "https://www.google.com/maps/dir/?api=1&destination=70+Peabody+Road,+Vacaville,+CA+95687",
   googleReviewsUrl: "https://maps.app.goo.gl/aC1UgQa7VZQkJRTPA",
-  /** California BAR Automotive Repair Dealer number (verify at search.dca.ca.gov). */
-  barLicense: "AR279951",
+  /**
+   * California BAR Automotive Repair Dealer number (verify at search.dca.ca.gov).
+   * Hidden site-wide when empty. Set BAR_LICENSE (or NEXT_PUBLIC_BAR_LICENSE), e.g. AR279951, to show.
+   */
+  barLicense: (
+    process.env.BAR_LICENSE?.trim() ||
+    process.env.NEXT_PUBLIC_BAR_LICENSE?.trim() ||
+    ""
+  ),
   barLookupUrl: "https://search.dca.ca.gov/",
   rentalPartner: "Enterprise",
   rentalPartnerNote: "Enterprise rental coordination while your vehicle is in repair",

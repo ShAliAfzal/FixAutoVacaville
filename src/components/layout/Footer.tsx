@@ -203,8 +203,12 @@ export function Footer() {
               <span>{business.hoursSummary}</span>
             </li>
             <li className="text-sm text-white/65">
-              BAR #{business.barLicense}
-              <span className="mx-2 text-white/30">·</span>
+              {business.barLicense ? (
+                <>
+                  BAR #{business.barLicense}
+                  <span className="mx-2 text-white/30">·</span>
+                </>
+              ) : null}
               {business.rentalPartner} rentals
             </li>
           </ul>

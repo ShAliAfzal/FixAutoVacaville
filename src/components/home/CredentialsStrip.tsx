@@ -2,14 +2,7 @@ import { BadgeCheck, Shield, CarFront, Scale, Wrench } from "lucide-react";
 import Link from "next/link";
 import { business } from "@/lib/site";
 
-const items = [
-  {
-    icon: BadgeCheck,
-    title: `BAR #${business.barLicense}`,
-    body: "Licensed California Automotive Repair Dealer",
-    href: business.barLookupUrl,
-    external: true,
-  },
+const baseItems = [
   {
     icon: Shield,
     title: "Nationwide lifetime warranty",
@@ -36,10 +29,28 @@ const items = [
 ] as const;
 
 export function CredentialsStrip() {
+  const items = [
+    ...(business.barLicense
+      ? ([
+          {
+            icon: BadgeCheck,
+            title: `BAR #${business.barLicense}`,
+            body: "Licensed California Automotive Repair Dealer",
+            href: business.barLookupUrl,
+            external: true as const,
+          },
+        ] as const)
+      : []),
+    ...baseItems,
+  ];
+  const colsClass = business.barLicense
+    ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:gap-2"
+    : "grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-2";
+
   return (
     <section aria-label="Shop credentials" className="border-b border-line bg-navy-950 text-white">
       <div className="container-x py-5 sm:py-6">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:gap-2">
+        <ul className={colsClass}>
           {items.map((item) => {
             const Icon = item.icon;
             const inner = (

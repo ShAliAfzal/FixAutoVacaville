@@ -101,9 +101,11 @@ export default function BookPage() {
               <li>
                 <strong className="text-navy-900">Address:</strong> {fullAddress}
               </li>
-              <li>
-                <strong className="text-navy-900">BAR #:</strong> {business.barLicense}
-              </li>
+              {business.barLicense ? (
+                <li>
+                  <strong className="text-navy-900">BAR #:</strong> {business.barLicense}
+                </li>
+              ) : null}
               <li>
                 <strong className="text-navy-900">Rental:</strong> {business.rentalPartnerNote}
               </li>

@@ -75,10 +75,12 @@ export function Hero() {
             </div>
 
             <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-white/75 sm:text-sm">
-              <li className="inline-flex items-center gap-1.5">
-                <BadgeCheck className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
-                BAR #{business.barLicense}
-              </li>
+              {business.barLicense ? (
+                <li className="inline-flex items-center gap-1.5">
+                  <BadgeCheck className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
+                  BAR #{business.barLicense}
+                </li>
+              ) : null}
               <li className="inline-flex items-center gap-1.5">
                 <CarFront className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
                 {business.rentalPartner} rental help
