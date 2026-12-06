@@ -8,7 +8,21 @@ const fs = require("node:fs");
 const root = __dirname;
 process.chdir(root);
 
-// Load .env if present (HttpPlatformHandler env vars still win when already set)
+// Load .env if present. App secrets/credentials in .env override web.config
+// so the site folder .env is the source of truth for AUTH/ADMIN/DEVELOPER/BAR.
+const envOverrideKeys = new Set([
+  "AUTH_SECRET",
+  "AUTH_COOKIE_SECURE",
+  "ADMIN_EMAIL",
+  "ADMIN_PASSWORD",
+  "ADMIN_NAME",
+  "DEVELOPER_EMAIL",
+  "DEVELOPER_PASSWORD",
+  "DEVELOPER_NAME",
+  "BAR_LICENSE",
+  "NEXT_PUBLIC_SITE_URL",
+  "DATABASE_URL",
+]);
 const envPath = path.join(root, ".env");
 if (fs.existsSync(envPath)) {
   for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
@@ -24,7 +38,9 @@ if (fs.existsSync(envPath)) {
     ) {
       val = val.slice(1, -1);
     }
-    if (process.env[key] === undefined) process.env[key] = val;
+    if (process.env[key] === undefined || envOverrideKeys.has(key)) {
+      process.env[key] = val;
+    }
   }
 }
 
