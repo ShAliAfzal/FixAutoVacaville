@@ -49,7 +49,8 @@ export const business = {
    * California BAR Automotive Repair Dealer number (verify at search.dca.ca.gov).
    * Hidden site-wide when empty. Set BAR_LICENSE in .env (e.g. AR279951) to show.
    */
-  barLicense: (process.env.BAR_LICENSE ?? "").trim(),
+  // Bracket access so IIS can toggle via .env at runtime (not build-inlined).
+  barLicense: (process.env["BAR_LICENSE"] ?? "").trim(),
   barLookupUrl: "https://search.dca.ca.gov/",
   rentalPartner: "Enterprise",
   rentalPartnerNote: "Enterprise rental coordination while your vehicle is in repair",
