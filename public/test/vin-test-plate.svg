@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420">
+  <rect width="900" height="420" fill="#f4f1ea"/>
+  <rect x="24" y="24" width="852" height="372" fill="#ffffff" stroke="#26303f" stroke-width="4" rx="8"/>
+  <text x="48" y="78" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#163e74">VEHICLE IDENTIFICATION NUMBER</text>
+  <text x="48" y="118" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#566275">Test label for Fix Auto Vacaville VIN scanner</text>
+  <text x="48" y="210" font-family="Consolas, Monaco, monospace" font-size="56" font-weight="700" letter-spacing="4" fill="#0a1f3d">1HGCM82633A004352</text>
+  <text x="48" y="270" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#566275">Valid check-digit VIN (Honda sample / test only)</text>
+  <text x="48" y="340" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#8b96a8">Use with /estimate guided VIN photo · QR companion: vin-test-qr.png</text>
+</svg>
