@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ExternalLink, Mail, Phone, RefreshCw, X } from "lucide-react";
+import { ExternalLink, Mail, Phone, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import {
   AdminPageHeader,
   BtnSecondary,
@@ -23,6 +23,8 @@ type Lead = {
   source: string;
   status: string;
   createdAt: string;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   landingPage?: string | null;
   referrer?: string | null;
   ipAddress?: string | null;
@@ -148,6 +150,7 @@ function AdminLeadsPageInner() {
   const searchParams = useSearchParams();
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [showTrash, setShowTrash] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(25);
   const [total, setTotal] = useState(0);
@@ -155,6 +158,7 @@ function AdminLeadsPageInner() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Lead | null>(null);
   const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -165,6 +169,7 @@ function AdminLeadsPageInner() {
     });
     if (q.trim()) params.set("q", q.trim());
     if (statusFilter) params.set("status", statusFilter);
+    if (showTrash) params.set("trash", "1");
     try {
       const res = await fetch(`/api/admin/leads?${params}`);
       if (!res.ok) throw new Error("Failed to load leads");
@@ -176,7 +181,7 @@ function AdminLeadsPageInner() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, q, statusFilter]);
+  }, [page, pageSize, q, statusFilter, showTrash]);
 
   useEffect(() => {
     void load();
@@ -227,11 +232,55 @@ function AdminLeadsPageInner() {
     if (selected?.id === id) setSelected((s) => (s ? { ...s, status } : s));
   }
 
+  async function softDeleteLead(id: string) {
+    if (!window.confirm("Move this lead to trash? You can restore it later.")) return;
+    setBusyId(id);
+    try {
+      const res = await fetch("/api/admin/leads", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "soft_delete" }),
+      });
+      if (!res.ok) {
+        setError("Could not delete lead.");
+        return;
+      }
+      setItems((prev) => prev.filter((l) => l.id !== id));
+      setTotal((t) => Math.max(0, t - 1));
+      if (selected?.id === id) setSelected(null);
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function restoreLead(id: string) {
+    setBusyId(id);
+    try {
+      const res = await fetch("/api/admin/leads", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "restore" }),
+      });
+      if (!res.ok) {
+        setError("Could not restore lead.");
+        return;
+      }
+      setItems((prev) => prev.filter((l) => l.id !== id));
+      setTotal((t) => Math.max(0, t - 1));
+      if (selected?.id === id) setSelected(null);
+    } finally {
+      setBusyId("");
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <>
-      <AdminPageHeader title="Leads" description="Search, filter, and update lead status." />
+      <AdminPageHeader
+        title="Leads"
+        description="Search, filter, update status, and soft-delete leads. Deleted leads stay in Trash until restored."
+      />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-[200px] flex-1">
@@ -280,6 +329,37 @@ function AdminLeadsPageInner() {
               </option>
             ))}
           </SelectInput>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setShowTrash(false);
+              setPage(1);
+            }}
+            className={`inline-flex h-10 items-center rounded-lg border px-3 text-sm font-bold transition ${
+              !showTrash
+                ? "border-navy-900 bg-navy-900 text-white"
+                : "border-line bg-paper text-navy-900 hover:bg-mist"
+            }`}
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowTrash(true);
+              setPage(1);
+            }}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition ${
+              showTrash
+                ? "border-rose-700 bg-rose-700 text-white"
+                : "border-line bg-paper text-navy-900 hover:bg-mist"
+            }`}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Trash
+          </button>
         </div>
         <button
           type="button"
@@ -335,7 +415,7 @@ function AdminLeadsPageInner() {
             ) : items.length === 0 ? (
               <tr>
                 <Td colSpan={8} className="text-slate-600">
-                  No leads match your filters.
+                  {showTrash ? "Trash is empty." : "No leads match your filters."}
                 </Td>
               </tr>
             ) : (
@@ -348,6 +428,14 @@ function AdminLeadsPageInner() {
                       {lead.email ? `${lead.email} · ` : ""}
                       {lead.phone}
                     </span>
+                    {showTrash && lead.deletedBy ? (
+                      <>
+                        <br />
+                        <span className="text-[0.7rem] text-rose-700">
+                          Deleted by {lead.deletedBy}
+                        </span>
+                      </>
+                    ) : null}
                   </Td>
                   <Td>{lead.service}</Td>
                   <Td className="text-xs text-slate-700">{locationLabel(lead)}</Td>
@@ -363,18 +451,24 @@ function AdminLeadsPageInner() {
                         className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[lead.status] || STATUS_DOT.new}`}
                         aria-hidden="true"
                       />
-                      <SelectInput
-                        value={lead.status}
-                        onChange={(e) => void updateStatus(lead.id, e.target.value)}
-                        className="border-0 bg-transparent py-0 pl-0 pr-6 text-xs font-bold shadow-none focus:ring-0"
-                        aria-label={`Status for ${lead.name}`}
-                      >
-                        {STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABEL[s]}
-                          </option>
-                        ))}
-                      </SelectInput>
+                      {showTrash ? (
+                        <span className="pr-1 text-xs font-bold">
+                          {STATUS_LABEL[lead.status] || lead.status}
+                        </span>
+                      ) : (
+                        <SelectInput
+                          value={lead.status}
+                          onChange={(e) => void updateStatus(lead.id, e.target.value)}
+                          className="border-0 bg-transparent py-0 pl-0 pr-6 text-xs font-bold shadow-none focus:ring-0"
+                          aria-label={`Status for ${lead.name}`}
+                        >
+                          {STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {STATUS_LABEL[s]}
+                            </option>
+                          ))}
+                        </SelectInput>
+                      )}
                     </div>
                   </Td>
                   <Td className="text-xs text-slate-600">
@@ -394,13 +488,36 @@ function AdminLeadsPageInner() {
                     </span>
                   </Td>
                   <Td>
-                    <button
-                      type="button"
-                      className="text-sm font-semibold text-blue-600 hover:underline"
-                      onClick={() => setSelected(lead)}
-                    >
-                      View
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="text-sm font-semibold text-blue-600 hover:underline"
+                        onClick={() => setSelected(lead)}
+                      >
+                        View
+                      </button>
+                      {showTrash ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline disabled:opacity-50"
+                          disabled={busyId === lead.id}
+                          onClick={() => void restoreLead(lead.id)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Restore
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                          disabled={busyId === lead.id}
+                          onClick={() => void softDeleteLead(lead.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </Td>
                 </tr>
               ))
@@ -432,7 +549,15 @@ function AdminLeadsPageInner() {
       </div>
 
       {selected ? (
-        <LeadDetailDrawer lead={selected} onClose={closeDetail} onStatusChange={updateStatus} />
+        <LeadDetailDrawer
+          lead={selected}
+          onClose={closeDetail}
+          onStatusChange={updateStatus}
+          onSoftDelete={softDeleteLead}
+          onRestore={restoreLead}
+          busy={busyId === selected.id}
+          isTrash={showTrash}
+        />
       ) : null}
     </>
   );
@@ -442,10 +567,18 @@ function LeadDetailDrawer({
   lead,
   onClose,
   onStatusChange,
+  onSoftDelete,
+  onRestore,
+  busy,
+  isTrash,
 }: {
   lead: Lead;
   onClose: () => void;
   onStatusChange: (id: string, status: string) => Promise<void>;
+  onSoftDelete: (id: string) => Promise<void>;
+  onRestore: (id: string) => Promise<void>;
+  busy: boolean;
+  isTrash: boolean;
 }) {
   const answers = parseAnswers(lead.answersJson);
   const conversation = parseConversation(lead.conversationJson);
@@ -555,22 +688,54 @@ function LeadDetailDrawer({
               {lead.landingPage ? <InfoLine label="Page visited" value={lead.landingPage} /> : null}
             </div>
 
-            <div className="mt-4">
-              <label className="text-xs font-bold uppercase tracking-wide text-slate-500" htmlFor="detail-status">
-                Update status
-              </label>
-              <SelectInput
-                id="detail-status"
-                className="mt-1.5"
-                value={lead.status}
-                onChange={(e) => void onStatusChange(lead.id, e.target.value)}
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </SelectInput>
+            {!isTrash ? (
+              <div className="mt-4">
+                <label
+                  className="text-xs font-bold uppercase tracking-wide text-slate-500"
+                  htmlFor="detail-status"
+                >
+                  Update status
+                </label>
+                <SelectInput
+                  id="detail-status"
+                  className="mt-1.5"
+                  value={lead.status}
+                  onChange={(e) => void onStatusChange(lead.id, e.target.value)}
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </div>
+            ) : null}
+
+            <div className="mt-4 border-t border-line pt-4">
+              {isTrash ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onRestore(lead.id)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-600 bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Restore lead
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onSoftDelete(lead.id)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Move to trash
+                </button>
+              )}
+              <p className="mt-2 text-xs text-slate-500">
+                Soft delete hides the lead from the active inbox. It stays in Trash until restored.
+              </p>
             </div>
           </section>
 

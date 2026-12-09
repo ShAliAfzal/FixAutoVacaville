@@ -25,6 +25,7 @@ const STAFF_NAV = [
 
 const DEVELOPER_NAV = [
   { href: "/admin/blog", label: "Blog", icon: FileText },
+  { href: "/admin/leads", label: "Leads", icon: Users },
   { href: "/admin/careers", label: "Careers", icon: Briefcase },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ] as const;

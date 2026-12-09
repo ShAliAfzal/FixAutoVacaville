@@ -51,7 +51,9 @@ export async function getAnalyticsOverview(range: DateRange) {
     }),
     prisma.session.count({ where: { startedAt: { gte: from, lte: to } } }),
     prisma.visitor.count({ where: { firstSeenAt: { gte: from, lte: to } } }),
-    prisma.lead.count({ where: { createdAt: { gte: from, lte: to } } }),
+    prisma.lead.count({
+      where: { createdAt: { gte: from, lte: to }, deletedAt: null },
+    }),
     prisma.analyticsEvent.findMany({
       where: { createdAt: { gte: from, lte: to }, name: "page_view" },
       select: { path: true, title: true, sessionId: true, createdAt: true },

@@ -148,10 +148,14 @@ export function canAccessAdminPath(role: AdminRole, pathname: string) {
     return role === "staff" || role === "developer";
   }
 
+  // Leads inbox + soft-delete/restore shared by shop staff and developer.
+  if (path === "/admin/leads" || path.startsWith("/admin/leads/")) {
+    return role === "staff" || role === "developer";
+  }
+
   const staffOps =
     path === "/admin" ||
-    path.startsWith("/admin/analytics") ||
-    path.startsWith("/admin/leads");
+    path.startsWith("/admin/analytics");
 
   if (staffOps) return role === "staff";
 

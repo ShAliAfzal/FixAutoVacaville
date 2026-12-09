@@ -19,9 +19,11 @@ export async function GET(req: Request) {
   const q = (url.searchParams.get("q") || "").trim();
   const status = url.searchParams.get("status") || "";
   const service = url.searchParams.get("service") || "";
+  const trash = url.searchParams.get("trash") === "1";
 
   const where = {
     AND: [
+      trash ? { deletedAt: { not: null } } : { deletedAt: null },
       q
         ? {
             OR: [
@@ -40,20 +42,59 @@ export async function GET(req: Request) {
     prisma.lead.count({ where }),
     prisma.lead.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: trash ? { deletedAt: "desc" } : { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
   ]);
 
-  return NextResponse.json({ total, page, pageSize, items });
+  return NextResponse.json({ total, page, pageSize, items, trash });
 }
 
 export async function PATCH(req: Request) {
   const session = await readSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const body = (await req.json()) as { id?: string; status?: string };
-  if (!body.id || !body.status) {
+
+  const body = (await req.json()) as {
+    id?: string;
+    status?: string;
+    action?: "soft_delete" | "restore";
+  };
+
+  if (!body.id) {
+    return NextResponse.json({ error: "id required" }, { status: 400 });
+  }
+
+  if (body.action === "soft_delete") {
+    const existing = await prisma.lead.findUnique({ where: { id: body.id } });
+    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (existing.deletedAt) {
+      return NextResponse.json({ ok: true, item: existing });
+    }
+    const item = await prisma.lead.update({
+      where: { id: body.id },
+      data: {
+        deletedAt: new Date(),
+        deletedBy: session.email,
+      },
+    });
+    return NextResponse.json({ ok: true, item });
+  }
+
+  if (body.action === "restore") {
+    const existing = await prisma.lead.findUnique({ where: { id: body.id } });
+    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const item = await prisma.lead.update({
+      where: { id: body.id },
+      data: {
+        deletedAt: null,
+        deletedBy: null,
+      },
+    });
+    return NextResponse.json({ ok: true, item });
+  }
+
+  if (!body.status) {
     return NextResponse.json({ error: "id and status required" }, { status: 400 });
   }
   const allowed = ["new", "contacted", "qualified", "converted", "lost"];

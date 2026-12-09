@@ -44,6 +44,9 @@ model Lead {
   notes           String?
   visitorId       String?
   sessionId       String?
+  /// Soft delete: hidden from active inbox when set. Restorable by staff/developer.
+  deletedAt       DateTime?
+  deletedBy       String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -52,6 +55,7 @@ model Lead {
   @@index([createdAt])
   @@index([email])
   @@index([country])
+  @@index([deletedAt])
 }
 
 model Visitor {

@@ -24,6 +24,7 @@ export default async function AdminOverviewPage() {
   const overview = await getAnalyticsOverview(range);
 
   const recentLeads = await prisma.lead.findMany({
+    where: { deletedAt: null },
     orderBy: { createdAt: "desc" },
     take: 8,
     select: {
@@ -37,7 +38,7 @@ export default async function AdminOverviewPage() {
   });
 
   const newLeadsCount = await prisma.lead.count({
-    where: { status: "new" },
+    where: { status: "new", deletedAt: null },
   });
 
   const kpis = overview.kpis;
