@@ -1,9 +1,9 @@
 /**
- * Integration-ready conversion tracking.
- * Events are pushed to `window.dataLayer` (Google Tag Manager / GA4 convention).
- * Nothing is sent anywhere until a tag manager or GA4 snippet is installed via
- * NEXT_PUBLIC_GTM_ID in the root layout.
+ * Conversion tracking → dataLayer (GTM) + first-party analytics.
+ * GTM / ad hits only run after advertising consent; first-party mirrors analytics consent.
  */
+import { readStoredConsent } from "@/lib/consent";
+
 export type ConversionEvent =
   | "phone_click"
   | "cta_click"
@@ -33,12 +33,23 @@ declare global {
 
 export function track(event: ConversionEvent, payload: Payload = {}) {
   if (typeof window === "undefined") return;
-  window.dataLayer = window.dataLayer ?? [];
-  window.dataLayer.push({ event, ...payload, ts: Date.now() });
-  if (process.env.NODE_ENV === "development") {
-    console.debug("[track]", event, payload);
+
+  const consent = readStoredConsent();
+  const adsOk = Boolean(consent?.ads);
+  const analyticsOk = Boolean(consent?.analytics);
+
+  // GTM / ads tags only when advertising cookies were accepted.
+  if (adsOk) {
+    window.dataLayer = window.dataLayer ?? [];
+    window.dataLayer.push({ event, ...payload, ts: Date.now() });
   }
-  // Mirror into first-party analytics (dynamic import avoids SSR issues)
+
+  if (process.env.NODE_ENV === "development") {
+    console.debug("[track]", event, payload, { adsOk, analyticsOk });
+  }
+
+  if (!analyticsOk) return;
+
   void import("@/lib/tracker").then(({ track: firstParty }) => {
     const name =
       event.includes("cta") || event.includes("click")

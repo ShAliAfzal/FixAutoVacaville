@@ -6,6 +6,7 @@ import { ServicesOverview } from "@/components/home/ServicesOverview";
 import { ProcessJourney } from "@/components/home/ProcessJourney";
 import { BeforeAfter } from "@/components/home/BeforeAfter";
 import { ReviewsSection } from "@/components/home/ReviewsSection";
+import { CarwiseReviewsSection } from "@/components/shared/CarwiseReviewsSection";
 import { FaqSection } from "@/components/home/FaqSection";
 import { LocationSection } from "@/components/home/LocationSection";
 import { FinalCta } from "@/components/home/FinalCta";
@@ -38,6 +39,7 @@ export default function HomePage() {
       <ProcessJourney />
       <BeforeAfter />
       <ReviewsSection />
+      <CarwiseReviewsSection variant="home" />
       <FaqSection />
       <LocationSection />
       <FinalCta />

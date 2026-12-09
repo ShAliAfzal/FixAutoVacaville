@@ -1,3 +1,5 @@
+import { readStoredConsent } from "@/lib/consent";
+
 type TrackPayload = Record<string, unknown>;
 
 type QueuedEvent = {
@@ -77,7 +79,8 @@ function getSessionId() {
 let queue: QueuedEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let started = false;
-let consentGranted = true;
+/** Off until the visitor grants analytics (or legacy grant). */
+let consentGranted = false;
 
 async function flush() {
   if (!queue.length || !consentGranted) return;
@@ -144,8 +147,8 @@ export function getAttribution() {
 export function initTracker() {
   if (typeof window === "undefined" || started) return;
   started = true;
-  const consent = localStorage.getItem("fav_analytics_consent");
-  if (consent === "denied") consentGranted = false;
+  const stored = readStoredConsent();
+  consentGranted = Boolean(stored?.analytics);
   if (consentGranted) {
     track("session_start");
     track("page_view");
@@ -157,8 +160,11 @@ export function initTracker() {
 
 export function setAnalyticsConsent(granted: boolean) {
   consentGranted = granted;
-  localStorage.setItem("fav_analytics_consent", granted ? "granted" : "denied");
-  if (granted) track("page_view");
+  if (granted) {
+    track("page_view");
+  } else {
+    queue = [];
+  }
 }
 
 export function trackPageView() {

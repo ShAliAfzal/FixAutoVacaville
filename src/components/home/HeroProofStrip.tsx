@@ -215,6 +215,30 @@ export function HeroProofStrip() {
               />
             </TrackedA>
 
+            <TrackedA
+              href={business.carwiseReviewsUrl}
+              event="reviews_link_click"
+              payload={{ location: "hero_proof_carwise" }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-3 rounded-xl bg-paper px-3 py-2.5 shadow-soft transition hover:bg-blue-50"
+            >
+              <StarRating rating={business.carwiseRating} size={16} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-extrabold text-navy-900">
+                  {business.carwiseRating} on Carwise
+                </p>
+                <p className="truncate text-xs text-slate-600">
+                  {business.carwiseReviewCountLabel} reviews · {business.carwiseRecommendPercent}%
+                  recommend
+                </p>
+              </div>
+              <ArrowUpRight
+                className="h-4 w-4 shrink-0 text-blue-600 opacity-70 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </TrackedA>
+
             <div>
               <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-slate-500">
                 Popular services

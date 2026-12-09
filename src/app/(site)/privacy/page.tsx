@@ -71,12 +71,12 @@ export default function PrivacyPage() {
             </p>
           </div>
           <div>
-            <h2 className="text-xl font-extrabold text-navy-900">Analytics</h2>
+            <h2 className="text-xl font-extrabold text-navy-900">Cookies &amp; analytics</h2>
             <p className="mt-3">
-              If analytics or tag management tools are connected to this site, they may collect
-              anonymized or pseudonymized usage data such as pages viewed and button clicks
-              (including phone and estimate CTAs). Configure those tools according to your privacy
-              obligations before enabling them in production.
+              We use necessary cookies to operate the website. With your consent, we may also use
+              analytics and advertising cookies to improve the experience and measure campaigns. You
+              can accept all, limit to essentials, or set preferences in the cookie banner on this
+              site.
             </p>
           </div>
           <div>

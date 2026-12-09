@@ -9,6 +9,7 @@ import { JsonLd } from "@/components/ui/JsonLd";
 import { localBusinessJsonLd } from "@/lib/seo";
 import { Chatbot } from "@/components/chatbot/Chatbot";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
+import { CookieConsentBanner } from "@/components/consent/CookieConsentBanner";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
@@ -35,6 +36,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <AnalyticsProvider />
         </Suspense>
+        <CookieConsentBanner />
       </LeadProvider>
     </>
   );

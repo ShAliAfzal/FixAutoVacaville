@@ -18,6 +18,8 @@ export const business = {
   phoneHref: "tel:+17078987313",
   phoneE164: "+17078987313",
   email: "vacaville@fixautousa.com",
+  /** Local inbox used for customer review thank-you claims. */
+  infoEmail: "info@fixautovacaville.com",
   address: {
     street: "70 Peabody Road",
     city: "Vacaville",
@@ -39,12 +41,22 @@ export const business = {
   ] as const,
   hoursSummary: "Mon-Fri 9:00 AM - 5:00 PM · Closed Sat & Sun",
   googleRating: 4.7,
-  googleReviewCount: 112,
-  googleReviewCountLabel: "112",
+  googleReviewCount: 118,
+  googleReviewCountLabel: "118",
   googleMapsUrl: "https://maps.app.goo.gl/aC1UgQa7VZQkJRTPA",
   googleDirectionsUrl:
     "https://www.google.com/maps/dir/?api=1&destination=70+Peabody+Road,+Vacaville,+CA+95687",
   googleReviewsUrl: "https://maps.app.goo.gl/aC1UgQa7VZQkJRTPA",
+  /** Yelp write-a-review destination used on the customer review-rewards page. */
+  yelpReviewsUrl:
+    "https://www.yelp.com/writeareview/biz/z9IAgCvuE8ArYInSzGqXwQ?return_url=/biz/z9IAgCvuE8ArYInSzGqXwQ&source=biz_details_war_button",
+  /** Mitchell / Carwise shop profile for post-repair reviews. */
+  carwiseReviewsUrl:
+    "https://www.carwise.com/auto-body-shops/fix-auto-vacaville-vacaville-ca-95687/623283",
+  carwiseRating: 4.9,
+  carwiseReviewCount: 219,
+  carwiseReviewCountLabel: "219",
+  carwiseRecommendPercent: 98,
   /**
    * California BAR Automotive Repair Dealer number (verify at search.dca.ca.gov).
    * Hidden site-wide when empty. Set BAR_LICENSE in .env (e.g. AR279951) to show.

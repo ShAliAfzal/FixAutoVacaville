@@ -47,7 +47,7 @@ const SHOTS: ShotDef[] = [
     id: "vin-plate",
     label: "VIN plate",
     short: "VIN",
-    hint: "Fill the frame with the VIN on the dash (through the windshield) or the driver door jamb sticker.",
+    hint: "Fill the frame with the dash VIN or door-jamb sticker. Include any barcode or QR so we can scan it automatically.",
     overlay: "vin",
     required: true,
   },
@@ -167,7 +167,7 @@ export function GuidedPhotoCapture({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [vin, setVin] = useState("");
-  const [vinSource, setVinSource] = useState<"ocr" | "manual" | "">("");
+  const [vinSource, setVinSource] = useState<"ocr" | "barcode" | "manual" | "">("");
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrNote, setOcrNote] = useState("");
   const [capturing, setCapturing] = useState(false);
@@ -296,31 +296,34 @@ export function GuidedPhotoCapture({
 
   async function processVinImage(file: File) {
     setOcrBusy(true);
-    setOcrNote("Reading VIN from your photo…");
+    setOcrNote("Scanning barcode / QR, then reading VIN characters…");
     setPhase("vin");
     try {
       const result = await recognizeVinFromImage(file);
       if (result.vin && isValidVinFormat(result.vin)) {
         setVin(result.vin);
-        setVinSource("ocr");
-        setOcrNote("VIN detected. Confirm or edit below.");
-        track("guided_photo_capture", {
-          source,
-          shot: "vin-plate",
-          method: "ocr_ok",
-          confidence: Math.round(result.confidence),
-        });
-      } else {
-        // No reliable VIN in the photo — clear junk OCR and ask for manual entry.
-        setVin("");
-        setVinSource("manual");
+        setVinSource(result.method === "barcode" ? "barcode" : "ocr");
         setOcrNote(
-          "No VIN number found in this photo. Please type the 17-character VIN from the dash (near the windshield) or driver door jamb.",
+          result.method === "barcode"
+            ? "VIN read from barcode / QR. Confirm or edit below."
+            : "VIN detected from the plate photo. Confirm or edit below.",
         );
         track("guided_photo_capture", {
           source,
           shot: "vin-plate",
-          method: "ocr_fail",
+          method: result.method === "barcode" ? "barcode_ok" : "ocr_ok",
+          confidence: Math.round(result.confidence),
+        });
+      } else {
+        setVin("");
+        setVinSource("manual");
+        setOcrNote(
+          "No VIN found from barcode, QR, or plate text. Type the 17-character VIN from the dash or driver door jamb.",
+        );
+        track("guided_photo_capture", {
+          source,
+          shot: "vin-plate",
+          method: "vin_scan_fail",
           confidence: Math.round(result.confidence),
         });
       }
@@ -570,7 +573,7 @@ export function GuidedPhotoCapture({
                 : "Confirm your VIN"}
           </p>
           <p className="mt-1.5 text-sm text-white/85">
-            {ocrBusy ? "Reading characters from the plate photo…" : ocrNote}
+            {ocrBusy ? "Scanning barcode / QR and plate text…" : ocrNote}
           </p>
         </div>
         <div className="space-y-4 p-5 sm:p-6">
@@ -618,9 +621,11 @@ export function GuidedPhotoCapture({
                 />
                 <p id={`${uid}-vin-help`} className="mt-1.5 text-xs text-slate-600">
                   {vinHelpText(vin) ||
-                    (vinSource === "ocr"
-                      ? "Detected from your photo. Edit if anything looks off."
-                      : "Type the 17-character VIN carefully. Estimators need it for exact parts.")}
+                    (vinSource === "barcode"
+                      ? "Read from barcode / QR on your photo. Edit if anything looks off."
+                      : vinSource === "ocr"
+                        ? "Detected from plate text in your photo. Edit if anything looks off."
+                        : "Type the 17-character VIN carefully. Estimators need it for exact parts.")}
                 </p>
               </div>
               {status === "error" && message ? (
@@ -738,7 +743,8 @@ export function GuidedPhotoCapture({
             <p className="text-xl font-extrabold text-navy-900">Review photos</p>
             <p className="mt-1 text-sm text-slate-600">
               VIN {normalizeVin(vin)}
-              {vinSource === "ocr" ? " · scanned" : ""} · {capturedCount} of {SHOTS.length} shots
+              {vinSource === "barcode" || vinSource === "ocr" ? " · scanned" : ""} ·{" "}
+              {capturedCount} of {SHOTS.length} shots
             </p>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-700">
