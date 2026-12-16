@@ -149,7 +149,10 @@
       chatbot-teaser-nudge 2.8s ease-in-out 1.2s infinite;
   }
   .chatbot-panel {
-    animation: chatbot-teaser-in 0.35s var(--ease-out-expo) both;
+    animation: chatbot-panel-in 0.4s var(--ease-out-expo) both;
+  }
+  .chatbot-backdrop {
+    animation: chatbot-backdrop-in 0.28s ease-out both;
   }
   .chatbot-dot {
     animation: chatbot-dot 1s ease-in-out infinite;
@@ -200,6 +203,7 @@
 @media (prefers-reduced-motion: reduce) {
   .chatbot-teaser,
   .chatbot-panel,
+  .chatbot-backdrop,
   .chatbot-dot,
   .gift-float,
   .gift-lid,
@@ -232,6 +236,14 @@
 @keyframes chatbot-teaser-in {
   from { opacity: 0; transform: translateX(14px) scale(0.96); }
   to { opacity: 1; transform: none; }
+}
+@keyframes chatbot-panel-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chatbot-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes chatbot-teaser-nudge {
   0%, 100% { transform: translateY(0); }

@@ -15,6 +15,7 @@ export type ConversionEvent =
   | "appointment_form_error"
   | "directions_click"
   | "email_click"
+  | "sms_click"
   | "social_click"
   | "reviews_link_click"
   | "service_cta_click"

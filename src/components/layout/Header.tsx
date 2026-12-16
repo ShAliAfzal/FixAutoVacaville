@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, CalendarDays, Menu, Phone, X, ChevronDown } from "lucide-react";
+import { Camera, CalendarDays, Menu, MessageSquare, Phone, X, ChevronDown } from "lucide-react";
 import { business, estimateHref } from "@/lib/site";
 import { bodyServiceNavItems, mechanicalServiceNavItems } from "@/lib/services";
 import { TrackedA } from "@/components/ui/TrackedLink";
@@ -25,6 +25,7 @@ const mobileNav = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/services" },
   { label: "About", href: "/about" },
+  { label: "Payment options", href: "/financing" },
   { label: "Blog", href: "/blog" },
   { label: "Careers", href: "/careers" },
   { label: "Reviews", href: "/reviews" },
@@ -198,6 +199,16 @@ export function Header() {
               <Phone className="h-4 w-4" aria-hidden="true" />
               Call {business.phone}
             </TrackedA>
+            <TrackedA
+              href={business.smsHref}
+              event="sms_click"
+              payload={{ location: "mobile_nav_sms" }}
+              className="btn-ghost-light w-full"
+              onClick={closeMobile}
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Text {business.phone}
+            </TrackedA>
           </div>
         </div>
       </div>,
@@ -214,26 +225,43 @@ export function Header() {
             : "bg-navy-950"
         }`}
       >
+        {/* NAP strip: full on desktop; compact city line on mobile (schema/footer keep full address) */}
         <div className="border-b border-white/10 bg-navy-900/80">
-          <div className="container-x flex items-center justify-between gap-4 py-1.5 text-xs text-white/75 sm:text-sm">
-            <p className="truncate">
-              {business.address.street}, {business.address.city}, {business.address.region} ·{" "}
-              {business.hoursSummary.split(" · ")[0]}
+          <div className="container-x flex h-9 items-center justify-between gap-3 text-[0.7rem] leading-none text-white/75 sm:h-auto sm:gap-4 sm:py-1.5 sm:text-sm sm:leading-normal">
+            <p className="min-w-0 truncate">
+              <span className="sm:hidden">
+                {business.address.street}, {business.address.city}
+              </span>
+              <span className="hidden sm:inline">
+                {business.address.street}, {business.address.city}, {business.address.region} ·{" "}
+                {business.hoursSummary.split(" · ")[0]}
+              </span>
             </p>
-            <TrackedA
-              href={business.phoneHref}
-              event="phone_click"
-              payload={{ location: "header_top" }}
-              className="inline-flex shrink-0 items-center gap-1.5 font-bold text-white hover:text-blue-400"
-            >
-              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{business.phone}</span>
-              <span className="sm:hidden">Call</span>
-            </TrackedA>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+              <TrackedA
+                href={business.smsHref}
+                event="sms_click"
+                payload={{ location: "header_top_sms" }}
+                className="inline-flex h-8 items-center gap-1 rounded-md px-1.5 font-bold text-white hover:text-blue-400 sm:hidden"
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Text
+              </TrackedA>
+              <TrackedA
+                href={business.phoneHref}
+                event="phone_click"
+                payload={{ location: "header_top" }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 font-bold text-white hover:text-blue-400 sm:h-auto sm:px-0"
+              >
+                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{business.phone}</span>
+                <span className="sm:hidden">Call</span>
+              </TrackedA>
+            </div>
           </div>
         </div>
 
-        <div className="container-x flex h-16 items-center gap-3 sm:h-[4.5rem] lg:h-[4.75rem]">
+        <div className="container-x flex h-14 items-center gap-2 sm:h-[4.5rem] sm:gap-3 lg:h-[4.75rem]">
           <BrandLogo variant="white" size="lg" className="relative z-10 min-w-0 shrink-0" />
 
           <nav
@@ -306,14 +334,18 @@ export function Header() {
             )}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* Primary mobile funnel CTA — Text lives in the menu; Call/Book in sticky bar */}
             <Link
               href={estimateHref}
               onClick={() => track("cta_click", { location: "header_photo" })}
-              className="btn-ghost-light !min-h-10 !gap-1.5 !px-2.5 !text-sm sm:!px-3.5"
+              className="btn-ghost-light !min-h-9 !gap-1.5 !px-2.5 !text-sm sm:!min-h-10 sm:!px-3.5"
             >
               <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="whitespace-nowrap">Photo Estimate</span>
+              <span className="whitespace-nowrap">
+                <span className="sm:hidden">Estimate</span>
+                <span className="hidden sm:inline">Photo Estimate</span>
+              </span>
             </Link>
             <TrackedA
               href={business.googleCalendarBookingUrl}
@@ -328,7 +360,7 @@ export function Header() {
             </TrackedA>
             <button
               type="button"
-              className="relative z-[80] inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/40 text-white xl:hidden"
+              className="relative z-[80] inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/40 text-white sm:h-10 sm:w-10 xl:hidden"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
               aria-label={mobileOpen ? "Close menu" : "Open menu"}

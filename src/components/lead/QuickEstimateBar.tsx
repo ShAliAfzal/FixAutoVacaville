@@ -133,6 +133,9 @@ export function QuickEstimateBar({
   const [started, setStarted] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [vin, setVin] = useState("");
+  /** Guided photo estimate already collected VIN — keep it off the visible form. */
+  const [vinFromGuided, setVinFromGuided] = useState(false);
+  const showVinField = photos.length > 0 && !vinFromGuided;
   const isHero = variant === "hero";
 
   const markStart = () => {
@@ -214,6 +217,7 @@ export function QuickEstimateBar({
       form.reset();
       setPhotos([]);
       setVin("");
+      setVinFromGuided(false);
     } catch (err) {
       setStatus("error");
       setMessage(err instanceof Error ? err.message : t.networkError);
@@ -226,10 +230,15 @@ export function QuickEstimateBar({
       photos={photos}
       onChange={(next) => {
         setPhotos(next);
+        if (next.length === 0) {
+          setVinFromGuided(false);
+          setVin("");
+        }
         markStart();
       }}
       onVinCaptured={(detected) => {
         setVin(detected);
+        setVinFromGuided(true);
         markStart();
       }}
       max={6}
@@ -369,29 +378,31 @@ export function QuickEstimateBar({
               placeholder={t.vehiclePlaceholder}
             />
           </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-charcoal" htmlFor={`${id}-vin`}>
-              {t.vin}
-            </label>
-            <input
-              id={`${id}-vin`}
-              name="vin"
-              inputMode="text"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={20}
-              className={`${field} font-mono tracking-wider uppercase`}
-              placeholder={t.vinPlaceholder}
-              value={vin}
-              onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
-              aria-describedby={`${id}-vin-help`}
-            />
-            <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              {vinHelpText(vin) || t.vinHelp}
-            </p>
-          </div>
           {showPhotos ? photoField : null}
+          {showVinField ? (
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-charcoal" htmlFor={`${id}-vin`}>
+                {t.vin}
+              </label>
+              <input
+                id={`${id}-vin`}
+                name="vin"
+                inputMode="text"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={20}
+                className={`${field} font-mono tracking-wider uppercase`}
+                placeholder={t.vinPlaceholder}
+                value={vin}
+                onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
+                aria-describedby={`${id}-vin-help`}
+              />
+              <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                {vinHelpText(vin) || t.vinHelp}
+              </p>
+            </div>
+          ) : null}
 
           <input
             type="text"
@@ -504,30 +515,32 @@ export function QuickEstimateBar({
         </div>
       </div>
 
-      <div className="mt-3">
-        <label className="sr-only" htmlFor={`${id}-vin`}>
-          {t.vinSr}
-        </label>
-        <input
-          id={`${id}-vin`}
-          name="vin"
-          inputMode="text"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={20}
-          className={`${field} font-mono tracking-wider uppercase`}
-          placeholder={t.vinPlaceholder}
-          value={vin}
-          onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
-          aria-describedby={`${id}-vin-help-cta`}
-        />
-        <p id={`${id}-vin-help-cta`} className="mt-1.5 text-xs text-white/80">
-          {vinHelpText(vin) || t.vinHelp}
-        </p>
-      </div>
-
       {showPhotos ? <div className="mt-3">{photoField}</div> : null}
+
+      {showVinField ? (
+        <div className="mt-3">
+          <label className="sr-only" htmlFor={`${id}-vin`}>
+            {t.vinSr}
+          </label>
+          <input
+            id={`${id}-vin`}
+            name="vin"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={20}
+            className={`${field} font-mono tracking-wider uppercase`}
+            placeholder={t.vinPlaceholder}
+            value={vin}
+            onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
+            aria-describedby={`${id}-vin-help-cta`}
+          />
+          <p id={`${id}-vin-help-cta`} className="mt-1.5 text-xs text-white/80">
+            {vinHelpText(vin) || t.vinHelp}
+          </p>
+        </div>
+      ) : null}
 
       <input
         type="text"

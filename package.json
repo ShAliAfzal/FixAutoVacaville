@@ -10,6 +10,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:seo": "node scripts/seed-seo-posts.mjs",
     "db:migrate": "prisma migrate dev",
+    "db:migrate:sqlite-data": "node scripts/migrate-sqlite-to-sqlserver.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {

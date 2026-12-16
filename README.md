@@ -22,9 +22,27 @@ npm start
 
 | Variable | Purpose |
 | --- | --- |
+| `DATABASE_URL` | SQL Server connection string (`sqlserver://…`) — see `.env.example` |
 | `NEXT_PUBLIC_SITE_URL` | Canonical site origin (default `https://fixautovacaville.com`) |
 | `NEXT_PUBLIC_GTM_ID` | Optional Google Tag Manager container ID |
 | `ESTIMATE_WEBHOOK_URL` | Optional HTTPS endpoint that receives estimate form JSON |
+
+### Database (SQL Server)
+
+Prisma talks to **Microsoft SQL Server** (not SQLite). Create an empty database and a SQL login, then put the URL in `.env`:
+
+```env
+DATABASE_URL=sqlserver://HOST:1433;database=FixAutoVacaville;user=fixauto_app;password=YOUR_PASSWORD;encrypt=true;trustServerCertificate=true
+```
+
+On the IIS server:
+
+1. Set `DATABASE_URL` in the site `.env`
+2. Run `setup-db.cmd` (migrate + seed admin/developer from `.env`)
+3. Optionally copy existing SQLite test data once:
+   `node scripts/migrate-sqlite-to-sqlserver.mjs --sqlite=data\production.db`
+
+Photo/resume uploads stay under `data/uploads` on disk. Teammates can share the same SQL login/`DATABASE_URL` — no SQLite file copy needed.
 
 Without `ESTIMATE_WEBHOOK_URL`, estimate submissions validate and log server-side but are **not** delivered to a CRM. Connect a webhook (Zapier, Make, Resend, HubSpot, etc.) before launch.
 

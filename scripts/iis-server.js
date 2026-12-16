@@ -1,5 +1,5 @@
 /**
- * IIS entrypoint: lock cwd to this folder, resolve SQLite to an absolute path,
+ * IIS entrypoint: lock cwd to this folder, load .env, ensure upload dirs,
  * then start the Next standalone server. Drop next to server.js in the release.
  */
 const path = require("node:path");
@@ -46,17 +46,22 @@ if (fs.existsSync(envPath)) {
 
 process.env.NODE_ENV = process.env.NODE_ENV || "production";
 
-const dbUrl = process.env.DATABASE_URL || "file:./data/production.db";
-if (dbUrl.startsWith("file:")) {
-  let filePath = dbUrl.slice("file:".length);
-  const absWin = /^[A-Za-z]:[\\/]/.test(filePath);
-  const absUnix = filePath.startsWith("/");
-  if (!absWin && !absUnix && !filePath.startsWith("//")) {
-    filePath = path.resolve(root, filePath);
-    process.env.DATABASE_URL = `file:${filePath}`;
-  }
+if (!process.env.DATABASE_URL) {
+  console.error(
+    "[iis-server] DATABASE_URL is missing. Set a SQL Server URL in .env, e.g.\n" +
+      "  sqlserver://HOST:1433;database=FixAutoVacaville;user=USER;password=PASS;encrypt=true;trustServerCertificate=true",
+  );
+  process.exit(1);
 }
 
+if (process.env.DATABASE_URL.startsWith("file:")) {
+  console.error(
+    "[iis-server] DATABASE_URL still points at SQLite (file:...). Switch to a sqlserver:// connection string.",
+  );
+  process.exit(1);
+}
+
+// Uploads stay on disk (photos, resumes) — not in SQL Server.
 const dataDir = path.join(root, "data");
 const uploadsEstimates = path.join(dataDir, "uploads", "estimates");
 const uploadsResumes = path.join(dataDir, "uploads", "resumes");
@@ -64,8 +69,12 @@ for (const dir of [dataDir, uploadsEstimates, uploadsResumes, path.join(root, "l
   fs.mkdirSync(dir, { recursive: true });
 }
 
+const dbUrlForLog = process.env.DATABASE_URL.replace(
+  /(password|pwd)=([^;]+)/gi,
+  "$1=***",
+);
 console.log("[iis-server] cwd=", process.cwd());
-console.log("[iis-server] DATABASE_URL=", process.env.DATABASE_URL);
+console.log("[iis-server] DATABASE_URL=", dbUrlForLog);
 console.log("[iis-server] AUTH_SECRET set=", Boolean(process.env.AUTH_SECRET));
 console.log("[iis-server] AUTH_COOKIE_SECURE=", process.env.AUTH_COOKIE_SECURE);
 

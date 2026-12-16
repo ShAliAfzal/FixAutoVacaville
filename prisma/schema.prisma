@@ -3,52 +3,52 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "sqlserver"
   url      = env("DATABASE_URL")
 }
 
 model AdminUser {
   id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
+  email        String   @unique @db.NVarChar(320)
+  passwordHash String   @db.NVarChar(255)
+  name         String   @db.NVarChar(200)
   /// staff = shop dashboard | developer = blog + careers only
-  role         String   @default("staff")
+  role         String   @default("staff") @db.NVarChar(50)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
 
 model Lead {
-  id              String   @id @default(cuid())
-  name            String
-  email           String   @default("")
-  phone           String
-  service         String
-  source          String   @default("chatbot")
-  status          String   @default("new")
-  landingPage     String?
-  referrer        String?
-  utmSource       String?
-  utmMedium       String?
-  utmCampaign     String?
-  deviceType      String?
-  browser         String?
-  os              String?
-  ipAddress       String?
-  country         String?
-  region          String?
-  city            String?
-  conversationJson String?
-  answersJson     String?
-  photosJson      String?
-  notes           String?
-  visitorId       String?
-  sessionId       String?
+  id               String    @id @default(cuid())
+  name             String    @db.NVarChar(200)
+  email            String    @default("") @db.NVarChar(320)
+  phone            String    @db.NVarChar(50)
+  service          String    @db.NVarChar(100)
+  source           String    @default("chatbot") @db.NVarChar(100)
+  status           String    @default("new") @db.NVarChar(50)
+  landingPage      String?   @db.NVarChar(1000)
+  referrer         String?   @db.NVarChar(1000)
+  utmSource        String?   @db.NVarChar(200)
+  utmMedium        String?   @db.NVarChar(200)
+  utmCampaign      String?   @db.NVarChar(200)
+  deviceType       String?   @db.NVarChar(50)
+  browser          String?   @db.NVarChar(100)
+  os               String?   @db.NVarChar(100)
+  ipAddress        String?   @db.NVarChar(64)
+  country          String?   @db.NVarChar(100)
+  region           String?   @db.NVarChar(100)
+  city             String?   @db.NVarChar(100)
+  conversationJson String?   @db.NVarChar(Max)
+  answersJson      String?   @db.NVarChar(Max)
+  photosJson       String?   @db.NVarChar(Max)
+  notes            String?   @db.NVarChar(Max)
+  visitorId        String?   @db.NVarChar(100)
+  sessionId        String?   @db.NVarChar(100)
   /// Soft delete: hidden from active inbox when set. Restorable by staff/developer.
-  deletedAt       DateTime?
-  deletedBy       String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  deletedAt        DateTime?
+  deletedBy        String?   @db.NVarChar(100)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([status])
   @@index([service])
@@ -59,37 +59,37 @@ model Lead {
 }
 
 model Visitor {
-  id             String   @id
-  firstSeenAt    DateTime @default(now())
-  lastSeenAt     DateTime @default(now())
-  country        String?
-  region         String?
-  city           String?
-  deviceType     String?
-  browser        String?
-  os             String?
-  screenWidth    Int?
-  screenHeight   Int?
-  sessions       Session[]
-  events         AnalyticsEvent[]
+  id           String           @id @db.NVarChar(100)
+  firstSeenAt  DateTime         @default(now())
+  lastSeenAt   DateTime         @default(now())
+  country      String?          @db.NVarChar(100)
+  region       String?          @db.NVarChar(100)
+  city         String?          @db.NVarChar(100)
+  deviceType   String?          @db.NVarChar(50)
+  browser      String?          @db.NVarChar(100)
+  os           String?          @db.NVarChar(100)
+  screenWidth  Int?
+  screenHeight Int?
+  sessions     Session[]
+  events       AnalyticsEvent[]
 
   @@index([lastSeenAt])
 }
 
 model Session {
-  id           String   @id
-  visitorId    String
-  visitor      Visitor  @relation(fields: [visitorId], references: [id])
-  startedAt    DateTime @default(now())
-  lastActiveAt DateTime @default(now())
-  landingPage  String?
-  referrer     String?
-  utmSource    String?
-  utmMedium    String?
-  utmCampaign  String?
-  utmContent   String?
-  utmTerm      String?
-  sourceType   String?
+  id           String           @id @db.NVarChar(100)
+  visitorId    String           @db.NVarChar(100)
+  visitor      Visitor          @relation(fields: [visitorId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  startedAt    DateTime         @default(now())
+  lastActiveAt DateTime         @default(now())
+  landingPage  String?          @db.NVarChar(1000)
+  referrer     String?          @db.NVarChar(1000)
+  utmSource    String?          @db.NVarChar(200)
+  utmMedium    String?          @db.NVarChar(200)
+  utmCampaign  String?          @db.NVarChar(200)
+  utmContent   String?          @db.NVarChar(200)
+  utmTerm      String?          @db.NVarChar(200)
+  sourceType   String?          @db.NVarChar(50)
   events       AnalyticsEvent[]
 
   @@index([visitorId])
@@ -97,17 +97,17 @@ model Session {
 }
 
 model AnalyticsEvent {
-  id         String   @id @default(cuid())
-  visitorId  String
-  visitor    Visitor  @relation(fields: [visitorId], references: [id])
-  sessionId  String
-  session    Session  @relation(fields: [sessionId], references: [id])
-  name       String
-  path       String?
-  title      String?
-  referrer   String?
-  payloadJson String?
-  createdAt  DateTime @default(now())
+  id          String   @id @default(cuid())
+  visitorId   String   @db.NVarChar(100)
+  visitor     Visitor  @relation(fields: [visitorId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  sessionId   String   @db.NVarChar(100)
+  session     Session  @relation(fields: [sessionId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  name        String   @db.NVarChar(100)
+  path        String?  @db.NVarChar(1000)
+  title       String?  @db.NVarChar(500)
+  referrer    String?  @db.NVarChar(1000)
+  payloadJson String?  @db.NVarChar(Max)
+  createdAt   DateTime @default(now())
 
   @@index([name, createdAt])
   @@index([path, createdAt])
@@ -117,63 +117,63 @@ model AnalyticsEvent {
 }
 
 model BlogPost {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  excerpt     String
-  content     String
-  coverImage  String?
-  coverAlt    String?
-  category    String
-  authorName  String   @default("Fix Auto Vacaville")
-  published   Boolean  @default(false)
-  publishedAt DateTime?
-  readingMins Int      @default(5)
-  seoTitle    String?
-  seoDescription String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String    @id @default(cuid())
+  slug           String    @unique @db.NVarChar(200)
+  title          String    @db.NVarChar(500)
+  excerpt        String    @db.NVarChar(Max)
+  content        String    @db.NVarChar(Max)
+  coverImage     String?   @db.NVarChar(500)
+  coverAlt       String?   @db.NVarChar(500)
+  category       String    @db.NVarChar(100)
+  authorName     String    @default("Fix Auto Vacaville") @db.NVarChar(200)
+  published      Boolean   @default(false)
+  publishedAt    DateTime?
+  readingMins    Int       @default(5)
+  seoTitle       String?   @db.NVarChar(500)
+  seoDescription String?   @db.NVarChar(Max)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([published, publishedAt])
   @@index([category])
 }
 
 model JobPosting {
-  id             String   @id @default(cuid())
-  slug           String   @unique
-  title          String
-  department     String
-  location       String   @default("Vacaville, CA")
-  employmentType String   @default("Full-time")
-  shortDescription String
-  overview       String
-  responsibilities String
-  requirements   String
-  benefits       String
-  published      Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  applications   CareerApplication[]
+  id               String              @id @default(cuid())
+  slug             String              @unique @db.NVarChar(200)
+  title            String              @db.NVarChar(300)
+  department       String              @db.NVarChar(100)
+  location         String              @default("Vacaville, CA") @db.NVarChar(200)
+  employmentType   String              @default("Full-time") @db.NVarChar(50)
+  shortDescription String              @db.NVarChar(Max)
+  overview         String              @db.NVarChar(Max)
+  responsibilities String              @db.NVarChar(Max)
+  requirements     String              @db.NVarChar(Max)
+  benefits         String              @db.NVarChar(Max)
+  published        Boolean             @default(false)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  applications     CareerApplication[]
 
   @@index([published])
 }
 
 model CareerApplication {
-  id           String   @id @default(cuid())
+  id           String      @id @default(cuid())
   jobId        String?
-  job          JobPosting? @relation(fields: [jobId], references: [id])
-  position     String
-  name         String
-  email        String
-  phone        String
-  linkedinUrl  String?
-  portfolioUrl String?
-  coverLetter  String?
-  resumePath   String?
-  resumeName   String?
-  status       String   @default("new")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  job          JobPosting? @relation(fields: [jobId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  position     String      @db.NVarChar(200)
+  name         String      @db.NVarChar(200)
+  email        String      @db.NVarChar(320)
+  phone        String      @db.NVarChar(50)
+  linkedinUrl  String?     @db.NVarChar(500)
+  portfolioUrl String?     @db.NVarChar(500)
+  coverLetter  String?     @db.NVarChar(Max)
+  resumePath   String?     @db.NVarChar(500)
+  resumeName   String?     @db.NVarChar(255)
+  status       String      @default("new") @db.NVarChar(50)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   @@index([status])
   @@index([position])
@@ -182,8 +182,8 @@ model CareerApplication {
 
 model LoginAttempt {
   id        String   @id @default(cuid())
-  ipHash    String
-  email     String?
+  ipHash    String   @db.NVarChar(128)
+  email     String?  @db.NVarChar(320)
   success   Boolean
   createdAt DateTime @default(now())
 

@@ -17,7 +17,10 @@ export const business = {
   phone: "(707) 898-7313",
   phoneHref: "tel:+17078987313",
   phoneE164: "+17078987313",
+  /** Prefills a short message when visitors tap Text / SMS. */
+  smsHref: "sms:+17078987313?body=Hi%20Fix%20Auto%20Vacaville%2C%20I%20need%20help%20with%20my%20vehicle.",
   email: "vacaville@fixautousa.com",
+  emailHref: "mailto:vacaville@fixautousa.com",
   /** Local inbox used for customer review thank-you claims. */
   infoEmail: "info@fixautovacaville.com",
   address: {

@@ -39,8 +39,8 @@ export default function ContactPage() {
             Request an estimate or call the shop
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-white/85">
-            Send vehicle details, VIN if you have it, and photos of the damage. Prefer to talk now?
-            Call {business.phone} during business hours.
+            Send vehicle details and photos of the damage. Prefer to talk now? Call {business.phone}{" "}
+            or email {business.email} during business hours.
           </p>
         </div>
       </section>
@@ -72,7 +72,7 @@ export default function ContactPage() {
                 <div>
                   <p className="font-bold text-navy-900">Email</p>
                   <TrackedA
-                    href={`mailto:${business.email}`}
+                    href={business.emailHref}
                     event="email_click"
                     payload={{ location: "contact_page" }}
                     className="mt-1 hover:underline"
@@ -131,8 +131,9 @@ export default function ContactPage() {
           >
             <h2 className="headline-md text-navy-900">Estimate request</h2>
             <p className="mt-3 text-slate-600">
-              Fields marked with * are required. Add photos with the attachments button below, or
-              email extras to {business.email}. A VIN helps us prepare a more accurate estimate.
+              Fields marked with * are required. Use guided photo capture to include your VIN
+              automatically, or upload gallery photos and we will ask for the VIN. You can also email{" "}
+              {business.email}.
             </p>
             <div className="mt-8">
               <EstimateForm source="contact_page" />

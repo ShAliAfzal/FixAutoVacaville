@@ -9,6 +9,7 @@ import { ReviewsSection } from "@/components/home/ReviewsSection";
 import { CarwiseReviewsSection } from "@/components/shared/CarwiseReviewsSection";
 import { FaqSection } from "@/components/home/FaqSection";
 import { LocationSection } from "@/components/home/LocationSection";
+import { PaymentOptionsTeaser } from "@/components/home/PaymentOptionsTeaser";
 import { FinalCta } from "@/components/home/FinalCta";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, webPageJsonLd } from "@/lib/seo";
@@ -42,6 +43,7 @@ export default function HomePage() {
       <CarwiseReviewsSection variant="home" />
       <FaqSection />
       <LocationSection />
+      <PaymentOptionsTeaser />
       <FinalCta />
     </>
   );

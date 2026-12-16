@@ -95,8 +95,10 @@ export async function POST(req: Request) {
     console.error("[auth/login]", err);
     const message = err instanceof Error ? err.message : "Login failed.";
     const dbHint =
-      /sqlite|prisma|database|P1001|P1017|unable to open|EPERM|EACCES/i.test(message)
-        ? " Database is unreachable — check DATABASE_URL and write permission on data\\."
+      /sqlite|sqlserver|prisma|database|P1001|P1017|unable to open|EPERM|EACCES|login failed|timeout/i.test(
+        message,
+      )
+        ? " Database is unreachable — check DATABASE_URL / SQL Server login and that the database exists."
         : "";
     return NextResponse.json(
       { ok: false, error: `Server error.${dbHint}`.trim() },

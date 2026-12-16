@@ -1,0 +1,48 @@
+﻿Fix Auto Vacaville - IIS Release
+================================
+
+Database: Microsoft SQL Server (Prisma)
+Blog, careers, leads, analytics, and admin logins all use SQL Server.
+Photo/resume uploads stay on disk under .\data\uploads\
+
+Set DATABASE_URL in .env (required), for example:
+  DATABASE_URL=sqlserver://HOST:1433;database=FixAutoVacaville;user=fixauto_app;password=YOUR_PASSWORD;encrypt=true;trustServerCertificate=true
+
+Full cutover steps: see SQL-SERVER-CUTOVER.md in this package.
+
+IMPORTANT: Login emails/passwords live in the database, not only in .env.
+.env ADMIN_* / DEVELOPER_* are applied when you run setup-db.cmd (seed).
+
+After changing .env logins on the server:
+  1. Save .env
+  2. Run setup-db.cmd from the site folder
+  3. Recycle the app pool
+Then sign in with the emails/passwords from that .env.
+
+BAR license
+-----------
+Hidden by default. To show BAR # site-wide, edit .env:
+  BAR_LICENSE=AR279951
+Then recycle the app pool.
+
+Deploy (SQL Server)
+-------------------
+1. Create empty SQL Server database + SQL login (see SQL-SERVER-CUTOVER.md)
+2. Extract this package over the site folder
+3. Set DATABASE_URL (and AUTH/ADMIN/DEVELOPER) in site-root .env
+   Remove any old file:./data/production.db value
+4. App pool: No Managed Code
+5. Grant Modify on data\ and logs\ to the app pool identity (uploads still on disk)
+6. Run setup-db.cmd  (migrate deploy + seed admin/developer)
+7. Optional one-time data copy from old SQLite:
+     node scripts\migrate-sqlite-to-sqlserver.mjs --sqlite=data\production.db
+8. Recycle the app pool
+
+On plain HTTP (http://IP), set AUTH_COOKIE_SECURE=false in .env.
+Use AUTH_COOKIE_SECURE=true only when HTTPS is live.
+
+Check .\logs\node_*.log if anything still 500s.
+
+Teammate access
+---------------
+Share the same sqlserver:// DATABASE_URL (SQL auth). Do not copy SQLite files.

@@ -87,18 +87,32 @@ export function Hero() {
               </li>
             </ul>
 
+            {/* Mobile: sticky bar owns Call/Estimate/Book — keep Directions for visit intent */}
+            <TrackedA
+              href={business.googleDirectionsUrl}
+              event="directions_click"
+              payload={{ location: "hero_mobile" }}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-300 underline-offset-4 hover:text-white hover:underline md:hidden"
+            >
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Get directions to 70 Peabody Road
+            </TrackedA>
+
+            {/* Desktop / tablet: full CTA row (no sticky bar) */}
             <div
               data-hero-cta
-              className="mt-6 grid grid-cols-3 gap-2 sm:mt-7 sm:gap-2.5"
+              className="mt-7 hidden grid-cols-3 gap-2.5 md:grid"
             >
               <TrackedA
                 href={business.phoneHref}
                 event="phone_click"
                 payload={{ location: "hero" }}
-                className="btn-ghost-light w-full justify-center !min-h-11 !gap-1.5 !px-1.5 !text-[0.7rem] leading-tight sm:!min-h-12 sm:!gap-2 sm:!px-3 sm:!text-[0.95rem]"
+                className="btn-ghost-light w-full justify-center !min-h-12 !gap-2 !px-3 !text-[0.95rem]"
               >
-                <Phone className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
-                <span className="select-all text-center sm:whitespace-nowrap">{business.phone}</span>
+                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="select-all whitespace-nowrap">{business.phone}</span>
               </TrackedA>
               <TrackedA
                 href={business.googleDirectionsUrl}
@@ -106,9 +120,9 @@ export function Hero() {
                 payload={{ location: "hero" }}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-ghost-light w-full justify-center !min-h-11 !gap-1.5 !px-1.5 !text-[0.7rem] leading-tight sm:!min-h-12 sm:!gap-2 sm:!px-3 sm:!text-[0.95rem]"
+                className="btn-ghost-light w-full justify-center !min-h-12 !gap-2 !px-3 !text-[0.95rem]"
               >
-                <MapPin className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Directions
               </TrackedA>
               <TrackedA
@@ -117,9 +131,9 @@ export function Hero() {
                 payload={{ location: "hero" }}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-ghost-light w-full justify-center !min-h-11 !gap-1.5 !px-1.5 !text-[0.7rem] leading-tight sm:!min-h-12 sm:!gap-2 sm:!px-3 sm:!text-[0.95rem]"
+                className="btn-ghost-light w-full justify-center !min-h-12 !gap-2 !px-3 !text-[0.95rem]"
               >
-                <CalendarDays className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+                <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Book
               </TrackedA>
             </div>

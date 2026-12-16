@@ -190,7 +190,7 @@ export function Footer() {
             <li className="flex gap-3">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
               <TrackedA
-                href={`mailto:${business.email}`}
+                href={business.emailHref}
                 event="email_click"
                 payload={{ location: "footer" }}
                 className="hover:text-white"

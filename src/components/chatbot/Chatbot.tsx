@@ -36,6 +36,7 @@ import {
 import { getAttribution, track } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { useLead } from "@/components/lead/LeadContext";
+import { FloatingContactRail } from "@/components/layout/FloatingContactRail";
 
 const TEASER_ROTATE_MS = 5500;
 
@@ -221,12 +222,21 @@ export function Chatbot() {
     if (mobileNavOpen && open) setOpen(false);
   }, [mobileNavOpen, open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   if (pathname?.startsWith("/admin")) return null;
-  if (!teaser) return null;
   if (mobileNavOpen) return null;
-  // Mobile homepage: keep chatbot fully hidden until the visitor passes hero CTAs.
-  // If the panel is already open, leave it visible so it doesn't vanish mid-chat.
-  if (gateMobileUntilHeroCta && !showMobileLauncher && !open) return null;
+
+  // Mobile homepage: hide launcher/teaser until past hero CTAs (panel stays if already open).
+  const hideLauncher =
+    !teaser || (gateMobileUntilHeroCta && !showMobileLauncher && !open);
 
   function botSay(text: string) {
     setTyping(true);
@@ -373,93 +383,128 @@ export function Chatbot() {
     else if (step === "contact") submitContactField();
   }
 
-  return (
-    <div className="fixed bottom-24 right-4 z-[60] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
-      {open && (
-        <div className="chatbot-panel flex h-[min(680px,78vh)] w-[min(100vw-1.5rem,400px)] flex-col overflow-hidden rounded-[1.35rem] border border-white/20 bg-paper shadow-[0_24px_80px_-20px_rgb(6_20_39_/_0.55)]">
-          {/* Header */}
-          <div className="relative overflow-hidden bg-navy-950 px-4 pb-3 pt-3.5 text-white">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgb(43_114_234_/_0.35),transparent_55%)]" />
-            <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-signal/15 blur-2xl" />
-            <div className="relative flex items-center gap-3">
-              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl ring-2 ring-white/15 shadow-soft">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/chatbot-avatar.jpg" alt="" className="h-full w-full object-cover" />
-                <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-navy-950" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-[0.95rem] font-extrabold tracking-tight">Shop Assistant</p>
-                  <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-wide text-emerald-300">
-                    Online
-                  </span>
+  const launcherFab = (
+    <button
+      type="button"
+      onClick={() => (open ? setOpen(false) : openChat())}
+      className="group relative flex h-[4.25rem] w-[4.25rem] shrink-0 items-center justify-center rounded-full shadow-lift transition hover:scale-[1.03]"
+      aria-label={open ? "Close chat" : "Open Fix Auto shop assistant"}
+    >
+      <span className="absolute inset-0 rounded-full bg-navy-950" />
+      <span className="absolute -inset-0.5 rounded-full bg-gradient-to-br from-blue-500 via-navy-800 to-signal opacity-90" />
+      <span className="relative flex h-[3.85rem] w-[3.85rem] items-center justify-center overflow-hidden rounded-full bg-navy-950 ring-2 ring-white/20">
+        {open ? (
+          <X className="h-6 w-6 text-white" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src="/brand/chatbot-avatar.jpg"
+            alt=""
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        )}
+      </span>
+      {!open && (
+        <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-navy-950" />
+      )}
+    </button>
+  );
+
+  // Open state: sit above sticky header (z-70) with a dim backdrop so the full chrome is visible.
+  if (open) {
+    return (
+      <div className="fixed inset-0 z-[85]" role="dialog" aria-modal="true" aria-label="Shop assistant">
+        <button
+          type="button"
+          className="chatbot-backdrop absolute inset-0 bg-navy-950/55 backdrop-blur-[3px]"
+          aria-label="Close chat overlay"
+          onClick={() => setOpen(false)}
+        />
+        <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] flex flex-col items-stretch md:inset-auto md:bottom-6 md:right-6 md:top-6 md:h-[min(740px,calc(100dvh-3rem))] md:w-[420px]">
+          <div className="chatbot-panel pointer-events-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[1.35rem] border border-white/25 bg-paper shadow-[0_28px_90px_-18px_rgb(6_20_39_/_0.65)]">
+            {/* Header */}
+            <div className="relative shrink-0 overflow-hidden bg-navy-950 px-4 pb-3 pt-3.5 text-white">
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgb(43_114_234_/_0.35),transparent_55%)]" />
+              <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-signal/15 blur-2xl" />
+              <div className="relative flex items-center gap-3">
+                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl ring-2 ring-white/15 shadow-soft">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/brand/chatbot-avatar.jpg" alt="" className="h-full w-full object-cover" />
+                  <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-navy-950" />
                 </div>
-                {step === "greeting" ? (
-                  <label className="mt-1.5 block">
-                    <span className="sr-only">Choose a service</span>
-                    <select
-                      value=""
-                      onChange={(e) => {
-                        const id = e.target.value as ChatbotServiceId;
-                        if (id) selectService(id);
-                      }}
-                      className="w-full max-w-[220px] truncate rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white outline-none transition hover:bg-white/15 focus:border-blue-400/50 focus:ring-2 focus:ring-blue-400/30"
-                    >
-                      <option value="" disabled className="text-navy-900">
-                        Select a service…
-                      </option>
-                      {chatbotServices.map((s) => (
-                        <option key={s.id} value={s.id} className="text-navy-900">
-                          {s.label}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-[0.95rem] font-extrabold tracking-tight">Shop Assistant</p>
+                    <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-wide text-emerald-300">
+                      Online
+                    </span>
+                  </div>
+                  {step === "greeting" ? (
+                    <label className="mt-1.5 block">
+                      <span className="sr-only">Choose a service</span>
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const id = e.target.value as ChatbotServiceId;
+                          if (id) selectService(id);
+                        }}
+                        className="w-full max-w-[220px] truncate rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white outline-none transition hover:bg-white/15 focus:border-blue-400/50 focus:ring-2 focus:ring-blue-400/30"
+                      >
+                        <option value="" disabled className="text-navy-900">
+                          Select a service…
                         </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <p className="mt-0.5 truncate text-xs text-white/60">
-                    {service ? `${service.label} · guided estimate` : "Collision · maintenance · estimates"}
-                  </p>
-                )}
+                        {chatbotServices.map((s) => (
+                          <option key={s.id} value={s.id} className="text-navy-900">
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <p className="mt-0.5 truncate text-xs text-white/60">
+                      {service ? `${service.label} · guided estimate` : "Collision · maintenance · estimates"}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  <a
+                    href={business.phoneHref}
+                    className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
+                    aria-label={`Call ${business.phone}`}
+                  >
+                    <Phone className="h-4 w-4" />
+                  </a>
+                  <button
+                    type="button"
+                    className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
+                    aria-label="Minimize chat"
+                    onClick={() => setOpen(false)}
+                  >
+                    <Minimize2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
+                    aria-label="Close chat"
+                    onClick={() => {
+                      setOpen(false);
+                      reset();
+                    }}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <a
-                  href={business.phoneHref}
-                  className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
-                  aria-label={`Call ${business.phone}`}
-                >
-                  <Phone className="h-4 w-4" />
-                </a>
-                <button
-                  type="button"
-                  className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
-                  aria-label="Minimize chat"
-                  onClick={() => setOpen(false)}
-                >
-                  <Minimize2 className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
-                  aria-label="Close chat"
-                  onClick={() => {
-                    setOpen(false);
-                    reset();
-                  }}
-                >
-                  <X className="h-4 w-4" />
-                </button>
+              <div className="relative mt-3 h-1 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-400 to-signal transition-[width] duration-500 ease-[var(--ease-out-expo)]"
+                  style={{ width: `${progress}%` }}
+                />
               </div>
             </div>
-            <div className="relative mt-3 h-1 overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-blue-400 to-signal transition-[width] duration-500 ease-[var(--ease-out-expo)]"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
 
           {/* Messages */}
-          <div className="flex-1 space-y-3.5 overflow-y-auto bg-[linear-gradient(180deg,#eef3f9_0%,#f7f9fc_48%,#ffffff_100%)] px-3.5 py-4">
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain bg-[linear-gradient(180deg,#eef3f9_0%,#f7f9fc_48%,#ffffff_100%)] px-3.5 py-4">
             {msgs.map((m, i) => (
               <div
                 key={`${i}-${m.role}-${m.text.slice(0, 18)}`}
@@ -596,7 +641,7 @@ export function Chatbot() {
 
           {/* Composer */}
           {(step === "questions" || step === "contact") && (
-            <div className="border-t border-line/80 bg-white/95 p-3 backdrop-blur">
+            <div className="shrink-0 border-t border-line/80 bg-white/95 p-3 backdrop-blur">
               <div className="mb-2 flex items-center justify-between px-1">
                 <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-400">
                   {step === "questions"
@@ -643,7 +688,7 @@ export function Chatbot() {
           )}
 
           {(step === "done" || step === "error") && (
-            <div className="grid gap-2 border-t border-line bg-white p-3 sm:grid-cols-2">
+            <div className="grid shrink-0 gap-2 border-t border-line bg-white p-3 sm:grid-cols-2">
               <a href={business.phoneHref} className="btn-primary !min-h-11 !text-sm">
                 <Phone className="h-4 w-4" />
                 Call shop
@@ -653,66 +698,52 @@ export function Chatbot() {
               </button>
             </div>
           )}
+          </div>
+
+          <div className="pointer-events-auto mt-2.5 flex justify-end md:mt-3">{launcherFab}</div>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      <div className="flex items-end gap-3">
-        {!open && showTeaserBubble && (
-          <button
-            type="button"
-            onClick={() => openChat()}
-            className="chatbot-teaser group relative max-w-[240px] rounded-2xl rounded-br-md border border-navy-900/10 bg-paper px-4 py-3 text-left shadow-lift transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-18px_rgb(10_31_61_/_0.45)]"
-            aria-label={`Open chat: ${teaser.headline}`}
-          >
-            <span className="absolute -right-1.5 bottom-3 h-3 w-3 rotate-45 border-b border-r border-navy-900/10 bg-paper" />
-            <span key={teaserKey} className="chatbot-teaser-copy block">
-              <span className="block text-[0.68rem] font-bold uppercase tracking-[0.14em] text-blue-600">
-                {teaser.eyebrow}
-              </span>
-              <span className="mt-1 block text-sm font-extrabold leading-snug text-navy-900">
-                {teaser.headline}
-              </span>
-              <span className="mt-1 block text-xs leading-snug text-slate-500">{teaser.sub}</span>
-              {!pathService && (
-                <span className="mt-2 flex gap-1" aria-hidden="true">
-                  {chatTeasers.map((t) => (
-                    <span
-                      key={t.serviceId}
-                      className={`h-1 w-1 rounded-full ${
-                        t.serviceId === teaser.serviceId ? "bg-blue-600" : "bg-slate-300"
-                      }`}
-                    />
-                  ))}
-                </span>
-              )}
-            </span>
-          </button>
-        )}
-
+  return (
+    <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-[60] flex items-end gap-3 md:bottom-6 md:right-6">
+      {!hideLauncher && showTeaserBubble && teaser && (
         <button
           type="button"
-          onClick={() => (open ? setOpen(false) : openChat())}
-          className="group relative flex h-[4.25rem] w-[4.25rem] items-center justify-center rounded-full shadow-lift transition hover:scale-[1.03]"
-          aria-label={open ? "Close chat" : "Open Fix Auto shop assistant"}
+          onClick={() => openChat()}
+          className="chatbot-teaser group relative mb-2 max-w-[220px] rounded-2xl rounded-br-md border border-navy-900/10 bg-paper px-4 py-3 text-left shadow-lift transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-18px_rgb(10_31_61_/_0.45)] md:max-w-[240px]"
+          aria-label={`Open chat: ${teaser.headline}`}
         >
-          <span className="absolute inset-0 rounded-full bg-navy-950" />
-          <span className="absolute -inset-0.5 rounded-full bg-gradient-to-br from-blue-500 via-navy-800 to-signal opacity-90" />
-          <span className="relative flex h-[3.85rem] w-[3.85rem] items-center justify-center overflow-hidden rounded-full bg-navy-950 ring-2 ring-white/20">
-            {open ? (
-              <X className="h-6 w-6 text-white" />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src="/brand/chatbot-avatar.jpg"
-                alt=""
-                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              />
+          <span className="absolute -right-1.5 bottom-3 h-3 w-3 rotate-45 border-b border-r border-navy-900/10 bg-paper" />
+          <span key={teaserKey} className="chatbot-teaser-copy block">
+            <span className="block text-[0.68rem] font-bold uppercase tracking-[0.14em] text-blue-600">
+              {teaser.eyebrow}
+            </span>
+            <span className="mt-1 block text-sm font-extrabold leading-snug text-navy-900">
+              {teaser.headline}
+            </span>
+            <span className="mt-1 block text-xs leading-snug text-slate-500">{teaser.sub}</span>
+            {!pathService && (
+              <span className="mt-2 flex gap-1" aria-hidden="true">
+                {chatTeasers.map((t) => (
+                  <span
+                    key={t.serviceId}
+                    className={`h-1 w-1 rounded-full ${
+                      t.serviceId === teaser.serviceId ? "bg-blue-600" : "bg-slate-300"
+                    }`}
+                  />
+                ))}
+              </span>
             )}
           </span>
-          {!open && (
-            <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-navy-950" />
-          )}
         </button>
+      )}
+
+      {/* Shared column width = FAB so rail icons sit on the same center axis */}
+      <div className="flex w-[4.25rem] flex-col items-center gap-2.5">
+        <FloatingContactRail />
+        {!hideLauncher && launcherFab}
       </div>
     </div>
   );

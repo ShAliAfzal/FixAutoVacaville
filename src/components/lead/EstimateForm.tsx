@@ -32,6 +32,9 @@ export function EstimateForm({
   const [started, setStarted] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [vin, setVin] = useState("");
+  /** Guided photo estimate already collected VIN — keep it off the visible form. */
+  const [vinFromGuided, setVinFromGuided] = useState(false);
+  const showVinField = photos.length > 0 && !vinFromGuided;
 
   const markStart = () => {
     if (started) return;
@@ -115,6 +118,7 @@ export function EstimateForm({
       form.reset();
       setPhotos([]);
       setVin("");
+      setVinFromGuided(false);
     } catch (err) {
       setStatus("error");
       setMessage(
@@ -227,30 +231,6 @@ export function EstimateForm({
         </div>
       </div>
 
-      <div>
-        <label className={label} htmlFor={`${id}-vin`}>
-          VIN #
-        </label>
-        <input
-          id={`${id}-vin`}
-          name="vin"
-          inputMode="text"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={20}
-          className={`${field} font-mono tracking-wider uppercase`}
-          placeholder="17-character VIN (recommended)"
-          value={vin}
-          onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
-          aria-describedby={`${id}-vin-help`}
-        />
-        <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
-          {vinHelpText(vin) ||
-            "Estimators use the VIN to pull exact parts and options. Usually on the dash near the windshield or the driver door jamb."}
-        </p>
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor={`${id}-service`}>
@@ -301,10 +281,15 @@ export function EstimateForm({
         photos={photos}
         onChange={(next) => {
           setPhotos(next);
+          if (next.length === 0) {
+            setVinFromGuided(false);
+            setVin("");
+          }
           markStart();
         }}
         onVinCaptured={(detected) => {
           setVin(detected);
+          setVinFromGuided(true);
           markStart();
         }}
         max={MAX_ATTACHMENTS}
@@ -315,6 +300,32 @@ export function EstimateForm({
         captureHint="Open guided camera tool"
         galleryHint="Choose from gallery"
       />
+
+      {showVinField ? (
+        <div>
+          <label className={label} htmlFor={`${id}-vin`}>
+            VIN #
+          </label>
+          <input
+            id={`${id}-vin`}
+            name="vin"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={20}
+            className={`${field} font-mono tracking-wider uppercase`}
+            placeholder="17-character VIN (recommended)"
+            value={vin}
+            onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
+            aria-describedby={`${id}-vin-help`}
+          />
+          <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            {vinHelpText(vin) ||
+              "Estimators use the VIN to pull exact parts and options. Usually on the dash near the windshield or the driver door jamb."}
+          </p>
+        </div>
+      ) : null}
 
       {/* Honeypot - visually and accessibly hidden */}
       <input
@@ -353,8 +364,16 @@ export function EstimateForm({
       </button>
 
       <p className="text-xs leading-relaxed text-slate-600">
-        By submitting, you agree we may contact you about this estimate request. We do not sell your
-        information. Prefer to talk now?{" "}
+        By submitting, you agree we may contact you about this estimate request by phone, text, or
+        email ({business.email}). Msg &amp; data rates may apply. Reply STOP to opt out. See{" "}
+        <a href="/terms" className="font-semibold text-blue-600 hover:underline">
+          Terms &amp; Warranty
+        </a>{" "}
+        and{" "}
+        <a href="/privacy" className="font-semibold text-blue-600 hover:underline">
+          Privacy Policy
+        </a>
+        . Prefer to talk now?{" "}
         <a href={business.phoneHref} className="font-semibold text-blue-600 hover:underline">
           {business.phone}
         </a>

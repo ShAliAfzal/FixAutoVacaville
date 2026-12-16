@@ -3,6 +3,7 @@ import { business } from "@/lib/site";
 import { buildMetadata, faqJsonLd, webPageJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { SnapFinanceBanner } from "@/components/shared/SnapFinanceBanner";
 import { Section, SectionHeading } from "@/components/ui/Section";
 import { TrackedA } from "@/components/ui/TrackedLink";
 
@@ -68,6 +69,15 @@ export default function FinancingPage() {
               Call {business.phone}
             </TrackedA>
           </div>
+        </div>
+      </section>
+
+      <section
+        aria-label="Snap Finance"
+        className="border-b border-line bg-mist py-10 sm:py-12"
+      >
+        <div className="container-x max-w-3xl">
+          <SnapFinanceBanner location="financing_snap_finance" />
         </div>
       </section>
 
