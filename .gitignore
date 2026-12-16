@@ -20,6 +20,9 @@
 # production
 /build
 /release
+/dist-iis/
+/publish-server/
+*.zip
 
 # misc
 .DS_Store
