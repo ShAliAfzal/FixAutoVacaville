@@ -244,10 +244,10 @@ export default function AdminCareersPage() {
         }
         actions={
           isDeveloper ? (
-            <div className="flex gap-2 rounded-lg border border-line bg-paper p-1">
+            <div className="flex w-full gap-2 rounded-lg border border-line bg-paper p-1 sm:w-auto">
               <button
                 type="button"
-                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                className={`flex-1 rounded-md px-3 py-1.5 text-sm font-semibold sm:flex-none ${
                   tab === "jobs" ? "bg-navy-900 text-white" : "text-charcoal"
                 }`}
                 onClick={() => setTab("jobs")}
@@ -256,7 +256,7 @@ export default function AdminCareersPage() {
               </button>
               <button
                 type="button"
-                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                className={`flex-1 rounded-md px-3 py-1.5 text-sm font-semibold sm:flex-none ${
                   tab === "applications" ? "bg-navy-900 text-white" : "text-charcoal"
                 }`}
                 onClick={() => setTab("applications")}
@@ -275,8 +275,8 @@ export default function AdminCareersPage() {
       ) : null}
 
       {showJobsTab ? (
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-          <div className="overflow-hidden rounded-xl border border-line bg-paper shadow-sm">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-paper shadow-sm">
             <DataTable>
               <thead>
                 <tr>
@@ -378,8 +378,8 @@ export default function AdminCareersPage() {
         </div>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-end gap-3">
-            <div className="min-w-[200px] flex-1">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            <div className="min-w-0 flex-1 sm:min-w-[200px]">
               <FieldLabel htmlFor="app-q">Search</FieldLabel>
               <TextInput
                 id="app-q"
@@ -391,34 +391,37 @@ export default function AdminCareersPage() {
                 }}
               />
             </div>
-            <div className="w-44">
-              <FieldLabel htmlFor="app-status">Status</FieldLabel>
-              <SelectInput
-                id="app-status"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setAppPage(1);
-                }}
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+                <FieldLabel htmlFor="app-status">Status</FieldLabel>
+                <SelectInput
+                  id="app-status"
+                  className="w-full"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setAppPage(1);
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {APP_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {APP_STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadApplications()}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-600 bg-emerald-600 text-white shadow-sm transition hover:border-emerald-500 hover:bg-emerald-500 disabled:opacity-50"
+                aria-label="Refresh applications"
+                title="Refresh"
+                disabled={appLoading}
               >
-                <option value="">All statuses</option>
-                {APP_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {APP_STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </SelectInput>
+                <RefreshCw className={`h-4 w-4 ${appLoading ? "animate-spin" : ""}`} />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadApplications()}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-600 bg-emerald-600 text-white shadow-sm transition hover:border-emerald-500 hover:bg-emerald-500 disabled:opacity-50"
-              aria-label="Refresh applications"
-              title="Refresh"
-              disabled={appLoading}
-            >
-              <RefreshCw className={`h-4 w-4 ${appLoading ? "animate-spin" : ""}`} />
-            </button>
           </div>
 
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -526,15 +529,16 @@ export default function AdminCareersPage() {
             </DataTable>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-sm">
+          <div className="mt-4 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <span className="text-slate-600">
               {appTotal} applications · Page {appPage} of {appTotalPages}
             </span>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex">
               <BtnSecondary
                 type="button"
                 disabled={appPage <= 1}
                 onClick={() => setAppPage((p) => Math.max(1, p - 1))}
+                className="w-full sm:w-auto"
               >
                 Previous
               </BtnSecondary>
@@ -542,6 +546,7 @@ export default function AdminCareersPage() {
                 type="button"
                 disabled={appPage >= appTotalPages}
                 onClick={() => setAppPage((p) => p + 1)}
+                className="w-full sm:w-auto"
               >
                 Next
               </BtnSecondary>
@@ -577,12 +582,12 @@ function ApplicationDetailDrawer({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col border-l border-line bg-paper shadow-lift"
+        className="flex h-full w-full max-w-full flex-col border-l border-line bg-paper shadow-lift sm:max-w-xl"
         role="dialog"
         aria-labelledby="app-detail-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="border-b border-line bg-navy-950 px-5 py-5 text-white">
+        <div className="border-b border-line bg-navy-950 px-4 py-4 text-white sm:px-5 sm:py-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-blue-300">

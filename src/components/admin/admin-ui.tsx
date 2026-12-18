@@ -10,14 +10,16 @@ export function AdminPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">{title}</h1>
+    <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <h1 className="text-xl font-extrabold tracking-tight text-navy-900 sm:text-2xl">{title}</h1>
         {description ? (
           <p className="mt-1 max-w-2xl text-sm text-slate-600">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div>
+      ) : null}
     </div>
   );
 }
@@ -172,8 +174,10 @@ export function DataTable({
   className?: string;
 }) {
   return (
-    <div className={`overflow-x-auto ${className}`}>
-      <table className="w-full min-w-[640px] border-collapse text-left text-sm">{children}</table>
+    <div className={`-mx-1 overflow-x-auto overscroll-x-contain sm:mx-0 ${className}`}>
+      <table className="w-full min-w-[560px] border-collapse text-left text-sm sm:min-w-[640px]">
+        {children}
+      </table>
     </div>
   );
 }
@@ -270,7 +274,7 @@ export function SelectInput({
 }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
-      className={`rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-blue-600 ${className}`}
+      className={`max-w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-blue-600 ${className}`}
       {...props}
     />
   );

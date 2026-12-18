@@ -109,8 +109,8 @@ export default function AdminBlogPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="overflow-hidden rounded-xl border border-line bg-paper shadow-sm">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-paper shadow-sm">
           <DataTable>
             <thead>
               <tr>

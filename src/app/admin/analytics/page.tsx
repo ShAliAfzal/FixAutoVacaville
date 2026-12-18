@@ -38,12 +38,12 @@ export default async function AdminAnalyticsPage({ searchParams }: Props) {
         title="Analytics"
         description={`${range.from.toLocaleDateString()} to ${range.to.toLocaleDateString()}`}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             {PRESETS.map((p) => (
               <Link
                 key={p.id}
                 href={`/admin/analytics?range=${p.id}`}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold sm:px-3 sm:text-sm ${
                   preset === p.id
                     ? "bg-navy-900 text-white"
                     : "border border-line bg-paper text-charcoal hover:bg-mist"
