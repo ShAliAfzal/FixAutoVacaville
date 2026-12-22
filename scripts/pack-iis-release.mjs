@@ -44,6 +44,14 @@ mkdirSync(outDir, { recursive: true });
 console.log("Copying standalone server…");
 cpSync(standalone, outDir, { recursive: true });
 
+// Next standalone copies the local .env. Never ship secrets in the publish package.
+for (const name of readdirSync(outDir)) {
+  if (name === ".env" || name.startsWith(".env.")) {
+    rmSync(join(outDir, name), { force: true });
+    console.log(`Removed ${name} from the publish folder.`);
+  }
+}
+
 const staticSrc = join(root, ".next", "static");
 const staticDest = join(outDir, ".next", "static");
 mkdirSync(join(outDir, ".next"), { recursive: true });
