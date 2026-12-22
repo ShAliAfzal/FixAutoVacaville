@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 const defaultRewards = [
   { steps: "Any 2 steps", amount: "$5" },
   { steps: "Any 3 steps", amount: "$10" },
-  { steps: "All 5 steps", amount: "$20" },
+  { steps: "Complete any 5 steps and earn $20", amount: "$20" },
 ] as const;
 
 type Reward = { steps: string; amount: string };

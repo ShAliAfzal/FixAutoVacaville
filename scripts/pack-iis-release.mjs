@@ -102,6 +102,12 @@ DEPLOY STEPS (IIS)
    (folder that already has .env, data\\, logs\\).
 4. Do NOT overwrite .env with a blank one — keep the server .env.
    Confirm DATABASE_URL still points at your SQL Server.
+   Add these lead-email settings to the server .env if they are missing:
+     SENDGRID_API_KEY=your-sendgrid-key
+     SENDGRID_FROM_EMAIL=info@flowtomorrow.com
+     SENDGRID_FROM_NAME=flowTomorrow
+     LEAD_NOTIFY_TO=vacaville@fixautousa.com
+     LEAD_NOTIFY_BCC=socialaliafzal@gmail.com
 5. Ensure app pool = No Managed Code, and identity has Modify on:
      data\\
      logs\\

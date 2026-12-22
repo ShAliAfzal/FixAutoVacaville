@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getClientIp, lookupGeo } from "@/lib/geo";
+import { sendLeadEmail } from "@/lib/leadEmail";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -97,5 +98,16 @@ export async function POST(req: Request) {
     },
   });
 
-  return NextResponse.json({ ok: true, id: lead.id });
+  const emailed = await sendLeadEmail({
+    id: lead.id,
+    source: data.source || "chatbot",
+    name: data.name,
+    phone: data.phone,
+    email: data.email,
+    service: data.service,
+    answers: data.answers,
+    receivedAt: lead.createdAt,
+  });
+
+  return NextResponse.json({ ok: true, id: lead.id, delivered: emailed });
 }

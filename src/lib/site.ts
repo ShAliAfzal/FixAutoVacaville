@@ -50,7 +50,7 @@ export const business = {
   googleDirectionsUrl:
     "https://www.google.com/maps/dir/?api=1&destination=70+Peabody+Road,+Vacaville,+CA+95687",
   googleReviewsUrl: "https://maps.app.goo.gl/aC1UgQa7VZQkJRTPA",
-  /** Yelp write-a-review destination used on the customer review-rewards page. */
+  /** Yelp write-a-review destination used on the customer rewards page. */
   yelpReviewsUrl:
     "https://www.yelp.com/writeareview/biz/z9IAgCvuE8ArYInSzGqXwQ?return_url=/biz/z9IAgCvuE8ArYInSzGqXwQ&source=biz_details_war_button",
   /** Mitchell / Carwise shop profile for post-repair reviews. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import {
   X,
@@ -36,11 +36,29 @@ import {
 import { getAttribution, track } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { useLead } from "@/components/lead/LeadContext";
+import {
+  chatbotServicePriceReply,
+  chatbotServicePriceText,
+  isPriceQuestion,
+  PRICE_DETAILS,
+  PRICE_SHORT_NOTE,
+  priceReplyForQuery,
+} from "@/lib/priceLookup";
 import { FloatingContactRail } from "@/components/layout/FloatingContactRail";
 
 const TEASER_ROTATE_MS = 5500;
 
-type Msg = { role: "bot" | "user"; text: string };
+function subscribeHandheld(onStoreChange: () => void) {
+  const mq = window.matchMedia("(max-width: 1024px), ((hover: none) and (pointer: coarse))");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
+}
+
+function getHandheldSnapshot() {
+  return window.matchMedia("(max-width: 1024px), ((hover: none) and (pointer: coarse))").matches;
+}
+
+type Msg = { role: "bot" | "user"; text: string; details?: string };
 
 type Step =
   | "greeting"
@@ -107,19 +125,21 @@ export function Chatbot() {
   const [contact, setContact] = useState({ name: "", email: "", phone: "" });
   const [contactIdx, setContactIdx] = useState(0);
   const [typing, setTyping] = useState(false);
-  const [teaser, setTeaser] = useState<ChatTeaser | null>(null);
+  const [teaser, setTeaser] = useState<ChatTeaser | null>(() => teaserAt(0));
   const [teaserKey, setTeaserKey] = useState(0);
   // Start hidden to avoid covering the homepage hero form on first paint.
   const [showTeaserBubble, setShowTeaserBubble] = useState(false);
-  // Mobile: hide entire chatbot (launcher + teaser) until past hero CTAs.
-  const [showMobileLauncher, setShowMobileLauncher] = useState(false);
+  const [showMobileLauncher, setShowMobileLauncher] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const filePickerGuard = useRef(false);
+  const handheld = useSyncExternalStore(subscribeHandheld, getHandheldSnapshot, () => false);
   const pathService = pathname ? inferServiceFromPath(pathname) : null;
   // Pages where the teaser would cover a primary estimate CTA/form.
   const hideTeaserUntilScroll =
     pathname === "/" || pathname === "/estimate" || pathname === "/es";
-  const gateMobileUntilHeroCta = pathname === "/";
+  const gateMobileUntilHeroCta = false;
 
   const service = serviceId ? getChatbotService(serviceId) : null;
   const maintenanceServices = useMemo(
@@ -160,6 +180,32 @@ export function Chatbot() {
     return () => window.clearInterval(id);
   }, [open, pathService]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest("[data-chat-keep-open], [data-vin-scanner]")) return;
+      if (filePickerGuard.current) return;
+      setOpen(false);
+    };
+    const onFocus = () => {
+      filePickerGuard.current = false;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [open]);
+
   // Hide teaser (and on mobile homepage, the whole chatbot) until the estimate
   // submit button has been scrolled past, plus a little extra room.
   useEffect(() => {
@@ -192,11 +238,10 @@ export function Chatbot() {
         }
       }
 
-      if (isMobile && (gateMobileUntilHeroCta || pathname === "/estimate" || pathname === "/es")) {
-        setShowMobileLauncher(pastForm);
-        setShowTeaserBubble(pastForm);
+      setShowMobileLauncher(true);
+      if (isMobile && (pathname === "/" || pathname === "/estimate" || pathname === "/es")) {
+        setShowTeaserBubble(false);
       } else {
-        setShowMobileLauncher(true);
         setShowTeaserBubble(pastForm);
       }
     };
@@ -210,7 +255,7 @@ export function Chatbot() {
       window.removeEventListener("resize", update);
       mq.removeEventListener("change", update);
     };
-  }, [hideTeaserUntilScroll, gateMobileUntilHeroCta, pathname]);
+  }, [hideTeaserUntilScroll, pathname]);
 
   useEffect(() => {
     if (open && (step === "questions" || step === "contact")) {
@@ -234,16 +279,27 @@ export function Chatbot() {
   if (pathname?.startsWith("/admin")) return null;
   if (mobileNavOpen) return null;
 
-  // Mobile homepage: hide launcher/teaser until past hero CTAs (panel stays if already open).
-  const hideLauncher =
-    !teaser || (gateMobileUntilHeroCta && !showMobileLauncher && !open);
+  const hideLauncher = !showMobileLauncher && !open;
 
-  function botSay(text: string) {
+  function botSay(text: string, details?: string) {
     setTyping(true);
     setTimeout(() => {
-      setMsgs((m) => [...m, { role: "bot", text }]);
+      setMsgs((m) => [...m, { role: "bot", text, details }]);
       setTyping(false);
     }, 420);
+  }
+
+  function currentQuestionText() {
+    if (step === "questions" && service) return service.questions[qIndex]?.prompt || "Tell us a bit more.";
+    if (step === "contact") return `What is your ${contactFields[contactIdx].label.toLowerCase()}?`;
+    return "Choose a service above, or ask for a posted price such as an oil change or tire rotation.";
+  }
+
+  function answerPriceQuestion(text: string) {
+    const reply = priceReplyForQuery(text, business.phone);
+    setMsgs((m) => [...m, { role: "user", text }]);
+    setInput("");
+    botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
   }
 
   function openChat() {
@@ -258,7 +314,7 @@ export function Chatbot() {
             role: "bot",
             text: locked
               ? `Welcome to ${business.name}.\n\nYou're looking at ${locked.eyebrow.toLowerCase()}.\n${locked.headline}\n\nI can start that request now, or you can pick another service below.`
-              : `Welcome to ${business.name}.\n\nI can help with this service now, or you can pick another option below.`,
+              : `Welcome to ${business.name}.\n\nI can help with this service now, or you can pick another option.`,
           },
         ]);
         setTimeout(() => selectService(pathService, true), 550);
@@ -270,7 +326,7 @@ export function Chatbot() {
       setMsgs([
         {
           role: "bot",
-          text: `Welcome to ${business.name}.\n\nI can help with collision repair, bodywork, maintenance, and more.\nChoose a service below (or use the menu in the header) to get a fast estimate path.`,
+          text: `Welcome to ${business.name}.\n\nI can help with collision repair, bodywork, maintenance, and more.\nChoose a service above (or use the menu in the header) to get a fast estimate path.`,
         },
       ]);
     }
@@ -296,12 +352,23 @@ export function Chatbot() {
     setStep("questions");
     setQIndex(0);
     setAnswers([]);
-    botSay(`Great, ${svc.label.toLowerCase()}. ${svc.questions[0]?.prompt || "Tell us a bit more."}`);
+    const price = chatbotServicePriceReply(id);
+    const priceLine = price
+      ? `\n${price}\n${PRICE_SHORT_NOTE}`
+      : "\nThat price depends on the vehicle, and this service is not on the posted price list. I can take a quote request, or you can call the shop.";
+    botSay(
+      `Great, ${svc.label.toLowerCase()}.${priceLine}\n${svc.questions[0]?.prompt || "Tell us a bit more."}`,
+      price ? PRICE_DETAILS : undefined,
+    );
   }
 
   function submitAnswer() {
     const text = input.trim();
     if (!text || !service) return;
+    if (isPriceQuestion(text)) {
+      answerPriceQuestion(text);
+      return;
+    }
     const question = service.questions[qIndex];
     setMsgs((m) => [...m, { role: "user", text }]);
     const nextAnswers = [...answers, { id: question.id, prompt: question.prompt, answer: text }];
@@ -324,6 +391,10 @@ export function Chatbot() {
     const field = contactFields[contactIdx];
     const value = input.trim();
     if (!value) return;
+    if (isPriceQuestion(value)) {
+      answerPriceQuestion(value);
+      return;
+    }
     if (field.id === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       botSay("That email does not look valid. Please try again.");
       return;
@@ -379,6 +450,19 @@ export function Chatbot() {
   }
 
   function onSend() {
+    if (step === "greeting") {
+      const text = input.trim();
+      if (!text) return;
+      setMsgs((m) => [...m, { role: "user", text }]);
+      setInput("");
+      if (isPriceQuestion(text) || priceReplyForQuery(text, business.phone).kind !== "none") {
+        const reply = priceReplyForQuery(text, business.phone);
+        botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
+      } else {
+        botSay("Choose a service above, or ask for a posted price such as an oil change or tire rotation.");
+      }
+      return;
+    }
     if (step === "questions") submitAnswer();
     else if (step === "contact") submitContactField();
   }
@@ -421,7 +505,10 @@ export function Chatbot() {
           onClick={() => setOpen(false)}
         />
         <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] flex flex-col items-stretch md:inset-auto md:bottom-6 md:right-6 md:top-6 md:h-[min(740px,calc(100dvh-3rem))] md:w-[420px]">
-          <div className="chatbot-panel pointer-events-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[1.35rem] border border-white/25 bg-paper shadow-[0_28px_90px_-18px_rgb(6_20_39_/_0.65)]">
+          <div
+          ref={panelRef}
+          className="chatbot-panel pointer-events-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[1.35rem] border border-white/25 bg-paper shadow-[0_28px_90px_-18px_rgb(6_20_39_/_0.65)]"
+        >
             {/* Header */}
             <div className="relative shrink-0 overflow-hidden bg-navy-950 px-4 pb-3 pt-3.5 text-white">
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgb(43_114_234_/_0.35),transparent_55%)]" />
@@ -461,9 +548,16 @@ export function Chatbot() {
                       </select>
                     </label>
                   ) : (
-                    <p className="mt-0.5 truncate text-xs text-white/60">
-                      {service ? `${service.label} · guided estimate` : "Collision · maintenance · estimates"}
-                    </p>
+                    <>
+                      <p className="mt-0.5 truncate text-xs text-white/60">
+                        {service ? `${service.label} · guided estimate` : "Collision · maintenance · estimates"}
+                      </p>
+                      {serviceId && chatbotServicePriceText(serviceId) ? (
+                        <p className="mt-1 whitespace-pre-wrap text-[0.68rem] font-semibold leading-snug text-white/80">
+                          {chatbotServicePriceText(serviceId)}
+                        </p>
+                      ) : null}
+                    </>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
@@ -484,12 +578,9 @@ export function Chatbot() {
                   </button>
                   <button
                     type="button"
-                    className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
                     aria-label="Close chat"
-                    onClick={() => {
-                      setOpen(false);
-                      reset();
-                    }}
+                    onClick={() => setOpen(false)}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -505,29 +596,6 @@ export function Chatbot() {
 
           {/* Messages */}
           <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain bg-[linear-gradient(180deg,#eef3f9_0%,#f7f9fc_48%,#ffffff_100%)] px-3.5 py-4">
-            {msgs.map((m, i) => (
-              <div
-                key={`${i}-${m.role}-${m.text.slice(0, 18)}`}
-                className={`flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start"}`}
-              >
-                {m.role === "bot" && (
-                  <div className="mb-0.5 h-7 w-7 shrink-0 overflow-hidden rounded-lg ring-1 ring-navy-900/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/brand/chatbot-avatar.jpg" alt="" className="h-full w-full object-cover" />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[82%] whitespace-pre-wrap px-3.5 py-2.5 text-[0.9rem] leading-relaxed ${
-                    m.role === "user"
-                      ? "rounded-2xl rounded-br-md bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-[0_10px_24px_-12px_rgb(26_95_214_/_0.8)]"
-                      : "rounded-2xl rounded-bl-md border border-white/80 bg-white/95 text-navy-900 shadow-[0_8px_24px_-16px_rgb(10_31_61_/_0.35)]"
-                  }`}
-                >
-                  {m.text}
-                </div>
-              </div>
-            ))}
-
             {step === "greeting" && (
               <div className="space-y-3 pt-1">
                 <p className="px-1 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -549,6 +617,11 @@ export function Chatbot() {
                         <span className="text-[0.72rem] font-bold leading-tight text-navy-900">
                           {s.label}
                         </span>
+                        {chatbotServicePriceText(s.id) ? (
+                          <span className="text-[0.62rem] font-semibold leading-tight text-slate-500">
+                            {chatbotServicePriceText(s.id)}
+                          </span>
+                        ) : null}
                       </button>
                     );
                   })}
@@ -589,7 +662,8 @@ export function Chatbot() {
                           <span
                             className={`block text-[0.7rem] ${isCollision ? "text-white/55" : "text-slate-500"}`}
                           >
-                            {s.id === "collision-repair" ? "Accident repair" : "Paint & panels"}
+                            {chatbotServicePriceText(s.id) ||
+                              (s.id === "collision-repair" ? "Accident repair" : "Paint & panels")}
                           </span>
                         </span>
                       </button>
@@ -623,6 +697,35 @@ export function Chatbot() {
               </div>
             )}
 
+            {msgs.map((m, i) => (
+              <div
+                key={`${i}-${m.role}-${m.text.slice(0, 18)}`}
+                className={`flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start"}`}
+              >
+                {m.role === "bot" && (
+                  <div className="mb-0.5 h-7 w-7 shrink-0 overflow-hidden rounded-lg ring-1 ring-navy-900/10">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/chatbot-avatar.jpg" alt="" className="h-full w-full object-cover" />
+                  </div>
+                )}
+                <div
+                  className={`max-w-[82%] whitespace-pre-wrap px-3.5 py-2.5 text-[0.9rem] leading-relaxed ${
+                    m.role === "user"
+                      ? "rounded-2xl rounded-br-md bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-[0_10px_24px_-12px_rgb(26_95_214_/_0.8)]"
+                      : "rounded-2xl rounded-bl-md border border-white/80 bg-white/95 text-navy-900 shadow-[0_8px_24px_-16px_rgb(10_31_61_/_0.35)]"
+                  }`}
+                >
+                  {m.text}
+                  {m.details ? (
+                    <details className="mt-2 text-xs leading-relaxed text-slate-600">
+                      <summary className="cursor-pointer font-bold text-navy-900">Details</summary>
+                      <p className="mt-1">{m.details}</p>
+                    </details>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+
             {typing && (
               <div className="flex items-end gap-2">
                 <div className="h-7 w-7 shrink-0 overflow-hidden rounded-lg ring-1 ring-navy-900/10">
@@ -640,13 +743,15 @@ export function Chatbot() {
           </div>
 
           {/* Composer */}
-          {(step === "questions" || step === "contact") && (
+          {(step === "greeting" || step === "questions" || step === "contact") && (
             <div className="shrink-0 border-t border-line/80 bg-white/95 p-3 backdrop-blur">
               <div className="mb-2 flex items-center justify-between px-1">
                 <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-400">
-                  {step === "questions"
-                    ? `Question ${qIndex + 1} of ${service?.questions.length || 3}`
-                    : `Contact ${contactIdx + 1} of 3`}
+                  {step === "greeting"
+                    ? "Ask about a posted price"
+                    : step === "questions"
+                      ? `Question ${qIndex + 1} of ${service?.questions.length || 3}`
+                      : `Contact ${contactIdx + 1} of 3`}
                 </p>
                 <p className="text-[0.68rem] font-semibold text-slate-400">Press Enter to send</p>
               </div>
@@ -700,7 +805,9 @@ export function Chatbot() {
           )}
           </div>
 
-          <div className="pointer-events-auto mt-2.5 flex justify-end md:mt-3">{launcherFab}</div>
+          <div className="pointer-events-auto mt-2.5 flex justify-end md:mt-3" data-chat-keep-open>
+            {launcherFab}
+          </div>
         </div>
       </div>
     );
@@ -708,7 +815,7 @@ export function Chatbot() {
 
   return (
     <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-[60] flex items-end gap-3 md:bottom-6 md:right-6">
-      {!hideLauncher && showTeaserBubble && teaser && (
+      {!handheld && !hideLauncher && showTeaserBubble && teaser && (
         <button
           type="button"
           onClick={() => openChat()}

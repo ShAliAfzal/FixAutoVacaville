@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/db";
 import { getClientIp, lookupGeo } from "@/lib/geo";
+import { sendLeadEmail } from "@/lib/leadEmail";
 
 const MAX_PHOTOS = 12;
 const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
@@ -239,6 +240,20 @@ async function handleEstimatePost(req: Request) {
       delivered = false;
     }
   }
+
+  const emailed = await sendLeadEmail({
+    id: lead.id,
+    source,
+    name,
+    phone,
+    email,
+    service,
+    notes: notesWithVin,
+    answers,
+    photoPaths: photos,
+    receivedAt: lead.createdAt,
+  });
+  delivered = delivered || emailed;
 
   return NextResponse.json({ ok: true, id: lead.id, delivered, photoCount: photos.length });
 }

@@ -7,7 +7,8 @@ import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { TrackedA } from "@/components/ui/TrackedLink";
-import { isValidVinFormat, normalizeVin, vinHelpText } from "@/lib/vin";
+import { isAcceptableManualVin, isValidVinCheckDigit, isValidVinFormat, normalizeVin } from "@/lib/vin";
+import { VinField } from "@/components/lead/VinField";
 import { compressImageFile } from "@/lib/imageCompress";
 import { PhotoAttachField } from "@/components/lead/PhotoAttachField";
 
@@ -40,6 +41,7 @@ const copy = {
     vinHelp:
       "Needed for an accurate estimate. Find it on the dash near the windshield or driver door jamb.",
     vinInvalid: "VIN must be 17 characters (no I, O, or Q). Leave blank if unavailable.",
+    vinPending: "Confirm the scanned VIN before submitting.",
     photosLabel: "Damage photos",
     photosOptional: "(optional, up to 6)",
     photosCapture: "Capture photos",
@@ -85,6 +87,7 @@ const copy = {
     vinHelp:
       "Necesario para un estimado preciso. En el tablero o en la puerta del conductor.",
     vinInvalid: "El VIN debe tener 17 caracteres (sin I, O ni Q). Déjelo en blanco si no lo tiene.",
+    vinPending: "Confirme el VIN escaneado antes de enviar.",
     photosLabel: "Fotos del daño",
     photosOptional: "(opcional, hasta 6)",
     photosCapture: "Tomar fotos",
@@ -133,7 +136,9 @@ export function QuickEstimateBar({
   const [started, setStarted] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [vin, setVin] = useState("");
-  /** Guided photo estimate already collected VIN — keep it off the visible form. */
+  const [vinConfirmed, setVinConfirmed] = useState(false);
+  const [vinPending, setVinPending] = useState(false);
+  /** Guided capture already collected the VIN, so keep it off the form. */
   const [vinFromGuided, setVinFromGuided] = useState(false);
   const showVinField = photos.length > 0 && !vinFromGuided;
   const isHero = variant === "hero";
@@ -166,10 +171,22 @@ export function QuickEstimateBar({
       return;
     }
 
-    if (vinNorm && !isValidVinFormat(vinNorm)) {
+    if (vinNorm && !isAcceptableManualVin(vinNorm)) {
       setStatus("error");
       setMessage(t.vinInvalid);
       track("estimate_form_error", { reason: "invalid_vin", source, locale });
+      return;
+    }
+    if (vinPending) {
+      setStatus("error");
+      setMessage(t.vinPending);
+      track("estimate_form_error", { reason: "vin_unconfirmed", source, locale });
+      return;
+    }
+    if (vinNorm && isValidVinFormat(vinNorm) && !isValidVinCheckDigit(vinNorm) && !vinConfirmed) {
+      setStatus("error");
+      setMessage(t.vinInvalid);
+      track("estimate_form_error", { reason: "vin_check_digit", source, locale });
       return;
     }
 
@@ -217,6 +234,8 @@ export function QuickEstimateBar({
       form.reset();
       setPhotos([]);
       setVin("");
+      setVinConfirmed(false);
+      setVinPending(false);
       setVinFromGuided(false);
     } catch (err) {
       setStatus("error");
@@ -233,11 +252,14 @@ export function QuickEstimateBar({
         if (next.length === 0) {
           setVinFromGuided(false);
           setVin("");
+          setVinConfirmed(false);
+          setVinPending(false);
         }
         markStart();
       }}
       onVinCaptured={(detected) => {
         setVin(detected);
+        setVinConfirmed(true);
         setVinFromGuided(true);
         markStart();
       }}
@@ -380,28 +402,16 @@ export function QuickEstimateBar({
           </div>
           {showPhotos ? photoField : null}
           {showVinField ? (
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-charcoal" htmlFor={`${id}-vin`}>
-                {t.vin}
-              </label>
-              <input
-                id={`${id}-vin`}
-                name="vin"
-                inputMode="text"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                maxLength={20}
-                className={`${field} font-mono tracking-wider uppercase`}
-                placeholder={t.vinPlaceholder}
-                value={vin}
-                onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
-                aria-describedby={`${id}-vin-help`}
-              />
-              <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                {vinHelpText(vin) || t.vinHelp}
-              </p>
-            </div>
+            <VinField
+              id={`${id}-vin`}
+              value={vin}
+              onChange={setVin}
+              onConfirmedChange={setVinConfirmed}
+              onPendingChange={setVinPending}
+              label={t.vin}
+              help={t.vinHelp}
+              inputClassName={`${field} font-mono tracking-wider uppercase`}
+            />
           ) : null}
 
           <input
@@ -519,26 +529,19 @@ export function QuickEstimateBar({
 
       {showVinField ? (
         <div className="mt-3">
-          <label className="sr-only" htmlFor={`${id}-vin`}>
-            {t.vinSr}
-          </label>
-          <input
+          <VinField
             id={`${id}-vin`}
-            name="vin"
-            inputMode="text"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={20}
-            className={`${field} font-mono tracking-wider uppercase`}
-            placeholder={t.vinPlaceholder}
             value={vin}
-            onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
-            aria-describedby={`${id}-vin-help-cta`}
+            onChange={setVin}
+            onConfirmedChange={setVinConfirmed}
+            onPendingChange={setVinPending}
+            label={t.vin}
+            help={t.vinHelp}
+            dark
+            labelClassName="mb-1.5 block text-xs font-bold text-white"
+            helpClassName="mt-1.5 text-xs text-white/80"
+            inputClassName={`${field} font-mono tracking-wider uppercase`}
           />
-          <p id={`${id}-vin-help-cta`} className="mt-1.5 text-xs text-white/80">
-            {vinHelpText(vin) || t.vinHelp}
-          </p>
         </div>
       ) : null}
 

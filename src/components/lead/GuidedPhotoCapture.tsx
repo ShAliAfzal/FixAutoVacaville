@@ -9,7 +9,6 @@ import {
   type ChangeEvent,
 } from "react";
 import {
-  Camera,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -27,8 +26,9 @@ import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/tracker";
 import { compressImageFile } from "@/lib/imageCompress";
 import { business } from "@/lib/site";
-import { isValidVinFormat, normalizeVin, vinHelpText } from "@/lib/vin";
-import { recognizeVinFromImage } from "@/lib/vinOcr";
+import { isValidVinCheckDigit, isValidVinFormat, normalizeVin } from "@/lib/vin";
+import { isVinReadAbort, recognizeVinFromImage } from "@/lib/vinOcr";
+import { VinField } from "@/components/lead/VinField";
 
 type Status = "idle" | "submitting" | "success" | "error";
 type Phase = "capture" | "vin" | "contact" | "review";
@@ -155,6 +155,8 @@ export function GuidedPhotoCapture({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const vinJobRef = useRef(0);
+  const vinAbortRef = useRef<AbortController | null>(null);
 
   const [phase, setPhase] = useState<Phase>("capture");
   const [shotIndex, setShotIndex] = useState(0);
@@ -169,7 +171,17 @@ export function GuidedPhotoCapture({
   const [vin, setVin] = useState("");
   const [vinSource, setVinSource] = useState<"ocr" | "barcode" | "manual" | "">("");
   const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrTimedOut, setOcrTimedOut] = useState(false);
   const [ocrNote, setOcrNote] = useState("");
+  const [vinConfirmed, setVinConfirmed] = useState(false);
+  const [vinScanPending, setVinScanPending] = useState(false);
+  const [vinDecodeLabel, setVinDecodeLabel] = useState("");
+  const [vinDecodeReady, setVinDecodeReady] = useState(false);
+  const vinRef = useRef(vin);
+  const vinSourceRef = useRef(vinSource);
+  vinRef.current = vin;
+  vinSourceRef.current = vinSource;
+  const [ocrSecondConfirm, setOcrSecondConfirm] = useState(false);
   const [capturing, setCapturing] = useState(false);
   /** Page mode: pause camera when user scrolls past guided capture (e.g. to quick form). */
   const [inView, setInView] = useState(true);
@@ -286,6 +298,12 @@ export function GuidedPhotoCapture({
     else stopCamera();
   }, [phase, facingMode, inView]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    return () => {
+      vinAbortRef.current?.abort();
+    };
+  }, []);
+
   function storeFile(shotId: string, file: File) {
     setShots((prev) => {
       const old = prev[shotId];
@@ -294,19 +312,73 @@ export function GuidedPhotoCapture({
     });
   }
 
+  function cancelVinRead(clearFields: boolean) {
+    vinJobRef.current += 1;
+    vinAbortRef.current?.abort();
+    vinAbortRef.current = null;
+    setOcrBusy(false);
+    setOcrTimedOut(false);
+    if (clearFields) {
+      setVin("");
+      setVinSource("");
+      setVinConfirmed(false);
+      setVinScanPending(false);
+      setVinDecodeLabel("");
+      setVinDecodeReady(false);
+      setOcrSecondConfirm(false);
+      setOcrNote("");
+      setMessage("");
+      setStatus("idle");
+    }
+  }
+
+  function retakeVinPhoto() {
+    cancelVinRead(true);
+    setShotIndex(0);
+    setPhase("capture");
+  }
+
   async function processVinImage(file: File) {
+    vinAbortRef.current?.abort();
+    const job = ++vinJobRef.current;
+    const controller = new AbortController();
+    vinAbortRef.current = controller;
+    const keepManual = Boolean(vin && isValidVinFormat(vin) && vinSource === "manual");
     setOcrBusy(true);
-    setOcrNote("Scanning barcode / QR, then reading VIN characters…");
+    setOcrTimedOut(false);
+    setOcrNote("Scanning barcode / QR, then reading VIN characters. You can type the VIN while we read.");
+    setMessage("");
+    setStatus("idle");
+    if (!keepManual) {
+      setVin("");
+      setVinSource("");
+      setVinConfirmed(false);
+      setVinScanPending(false);
+      setVinDecodeLabel("");
+      setVinDecodeReady(false);
+      setOcrSecondConfirm(false);
+    }
     setPhase("vin");
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
-      const result = await recognizeVinFromImage(file);
-      if (result.vin && isValidVinFormat(result.vin)) {
+      const result = await recognizeVinFromImage(file, { guide: false, signal: controller.signal });
+      if (job !== vinJobRef.current) return;
+      if (
+        keepManual ||
+        (vinSourceRef.current === "manual" && vinRef.current && isValidVinFormat(vinRef.current))
+      ) {
+        setOcrNote("Using the VIN you entered. You can edit it below or scan again.");
+      } else if (result.vin && isValidVinFormat(result.vin)) {
         setVin(result.vin);
         setVinSource(result.method === "barcode" ? "barcode" : "ocr");
+        setVinConfirmed(false);
+        setOcrSecondConfirm(false);
         setOcrNote(
-          result.method === "barcode"
-            ? "VIN read from barcode / QR. Confirm or edit below."
-            : "VIN detected from the plate photo. Confirm or edit below.",
+          !result.checkDigitOk || result.corrected || result.candidates.length > 1
+            ? "Confirm this VIN before continuing. The scan needs a closer look."
+            : result.method === "barcode"
+              ? "VIN read from barcode / QR. Confirm or edit below."
+              : "VIN detected from the plate photo. Confirm or edit below.",
         );
         track("guided_photo_capture", {
           source,
@@ -318,7 +390,7 @@ export function GuidedPhotoCapture({
         setVin("");
         setVinSource("manual");
         setOcrNote(
-          "No VIN found from barcode, QR, or plate text. Type the 17-character VIN from the dash or driver door jamb.",
+          "No 17-character VIN found from barcode, QR, or plate text. Type the VIN from the dash or driver door jamb.",
         );
         track("guided_photo_capture", {
           source,
@@ -327,12 +399,20 @@ export function GuidedPhotoCapture({
           confidence: Math.round(result.confidence),
         });
       }
-    } catch {
+    } catch (error) {
+      if (job !== vinJobRef.current) return;
+      if (isVinReadAbort(error) || controller.signal.aborted) {
+        setOcrTimedOut(true);
+        setVinSource((current) => current || "manual");
+        setOcrNote("VIN reading stopped after 15 seconds. Enter the VIN manually or retake the photo.");
+        return;
+      }
       setVin("");
       setVinSource("manual");
       setOcrNote("VIN scan unavailable right now. Please enter the VIN manually to continue.");
     } finally {
-      setOcrBusy(false);
+      window.clearTimeout(timeoutId);
+      if (job === vinJobRef.current) setOcrBusy(false);
     }
   }
 
@@ -351,6 +431,12 @@ export function GuidedPhotoCapture({
     if (!requiredDone) {
       setStatus("error");
       setMessage("Capture every guided angle so we can write a solid photo estimate.");
+      return;
+    }
+    if (vinScanPending) {
+      setStatus("error");
+      setMessage("Confirm the scanned VIN before continuing.");
+      setPhase("vin");
       return;
     }
     if (!isValidVinFormat(vin)) {
@@ -388,7 +474,8 @@ export function GuidedPhotoCapture({
       );
       if (!blob) return;
       const raw = new File([blob], `${current.id}.jpg`, { type: "image/jpeg" });
-      const file = await compressImageFile(raw, current.id);
+      const file =
+        current.id === "vin-plate" ? raw : await compressImageFile(raw, current.id);
       storeFile(current.id, file);
       track("guided_photo_capture", { source, shot: current.id, method: "camera" });
       await afterShotStored(current.id, file);
@@ -403,7 +490,8 @@ export function GuidedPhotoCapture({
     if (!picked || !current) return;
     setCapturing(true);
     try {
-      const file = await compressImageFile(picked, current.id);
+      const file =
+        current.id === "vin-plate" ? picked : await compressImageFile(picked, current.id);
       storeFile(current.id, file);
       track("guided_photo_capture", {
         source,
@@ -425,10 +513,58 @@ export function GuidedPhotoCapture({
     });
   }
 
+  useEffect(() => {
+    if (!isValidVinFormat(vin)) {
+      setVinDecodeLabel("");
+      setVinDecodeReady(false);
+      return;
+    }
+    let cancelled = false;
+    setVinDecodeReady(false);
+    void fetch("/api/vin/decode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vin: normalizeVin(vin) }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as { ok?: boolean; label?: string; unavailable?: boolean };
+        if (cancelled) return;
+        setVinDecodeLabel(data.label ? data.label : "");
+        setVinDecodeReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVinDecodeLabel("");
+          setVinDecodeReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vin]);
+
   function confirmVinAndContinue() {
     const v = normalizeVin(vin);
+    if (vinScanPending) {
+      setMessage("Confirm the scanned VIN before continuing.");
+      setStatus("error");
+      return;
+    }
     if (!isValidVinFormat(v)) {
       setMessage("Enter a valid 17-character VIN (letters I, O, and Q are never used).");
+      setStatus("error");
+      return;
+    }
+    if (!isValidVinCheckDigit(v) && !vinConfirmed) {
+      setMessage("Confirm the VIN before continuing. The check digit does not match.");
+      setStatus("error");
+      return;
+    }
+    if (vinSource === "ocr" && (!vinDecodeReady || !vinDecodeLabel) && !ocrSecondConfirm) {
+      setOcrSecondConfirm(true);
+      setMessage(
+        "Vehicle lookup could not identify this OCR-read VIN. Check every character, then tap Confirm VIN & continue again only if it is correct.",
+      );
       setStatus("error");
       return;
     }
@@ -440,6 +576,11 @@ export function GuidedPhotoCapture({
   }
 
   function goContactOrReview() {
+    if (vinScanPending) {
+      setStatus("error");
+      setMessage("Confirm the scanned VIN before continuing.");
+      return;
+    }
     if (collectMode) {
       setPhase("review");
       return;
@@ -457,9 +598,21 @@ export function GuidedPhotoCapture({
       setMessage("Capture every guided angle so we can write a solid photo estimate.");
       return;
     }
+    if (vinScanPending) {
+      setStatus("error");
+      setMessage("Confirm the scanned VIN before submitting.");
+      setPhase("vin");
+      return;
+    }
     if (!isValidVinFormat(vin)) {
       setStatus("error");
       setMessage("A valid VIN is required before submit.");
+      setPhase("vin");
+      return;
+    }
+    if (!isValidVinCheckDigit(vin) && !vinConfirmed) {
+      setStatus("error");
+      setMessage("Confirm the VIN before submitting. The check digit does not match.");
       setPhase("vin");
       return;
     }
@@ -573,7 +726,7 @@ export function GuidedPhotoCapture({
                 : "Confirm your VIN"}
           </p>
           <p className="mt-1.5 text-sm text-white/85">
-            {ocrBusy ? "Scanning barcode / QR and plate text…" : ocrNote}
+            {ocrBusy ? "Scanning barcode / QR and plate text. You can type the VIN now." : ocrNote}
           </p>
         </div>
         <div className="space-y-4 p-5 sm:p-6">
@@ -590,67 +743,88 @@ export function GuidedPhotoCapture({
               <Loader2 className="h-5 w-5 animate-spin text-blue-600" aria-hidden="true" />
               Extracting VIN…
             </div>
-          ) : (
-            <>
-              {vinSource === "manual" && !vin ? (
-                <p
-                  className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950"
-                  role="status"
-                >
-                  No VIN detected in this image. Add it manually below to continue.
-                </p>
-              ) : null}
-              <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600" htmlFor={`${uid}-vin`}>
-                  VIN # *
-                </label>
-                <input
-                  id={`${uid}-vin`}
-                  className={`${field} font-mono tracking-[0.18em] uppercase`}
-                  value={vin}
-                  onChange={(e) => {
-                    setVin(normalizeVin(e.target.value).slice(0, 17));
-                    setVinSource("manual");
-                  }}
-                  maxLength={20}
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  placeholder="17-CHARACTER VIN"
-                  autoFocus={vinSource === "manual"}
-                  aria-describedby={`${uid}-vin-help`}
-                />
-                <p id={`${uid}-vin-help`} className="mt-1.5 text-xs text-slate-600">
-                  {vinHelpText(vin) ||
-                    (vinSource === "barcode"
-                      ? "Read from barcode / QR on your photo. Edit if anything looks off."
-                      : vinSource === "ocr"
-                        ? "Detected from plate text in your photo. Edit if anything looks off."
-                        : "Type the 17-character VIN carefully. Estimators need it for exact parts.")}
-                </p>
-              </div>
-              {status === "error" && message ? (
-                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-                  {message}
-                </p>
-              ) : null}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <button
-                  type="button"
-                  className="btn-ghost-dark flex-1"
-                  onClick={() => {
-                    setShotIndex(0);
-                    setPhase("capture");
-                  }}
-                >
-                  Retake VIN photo
-                </button>
-                <button type="button" className="btn-primary flex-1" onClick={confirmVinAndContinue}>
-                  Confirm VIN &amp; continue
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </>
-          )}
+          ) : null}
+          {ocrTimedOut ? (
+            <p
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950"
+              role="status"
+            >
+              VIN reading stopped after 15 seconds. Enter the VIN manually or retake the photo.
+            </p>
+          ) : null}
+          {!ocrBusy && vinSource === "manual" && !vin ? (
+            <p
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950"
+              role="status"
+            >
+              No VIN detected in this image. Add it manually below to continue.
+            </p>
+          ) : null}
+          <VinField
+            id={`${uid}-vin`}
+            value={vin}
+            onChange={(next) => {
+              setVin(next);
+              setVinSource("manual");
+            }}
+            onConfirmedChange={setVinConfirmed}
+            onPendingChange={setVinScanPending}
+            label="VIN # *"
+            labelClassName="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600"
+            inputClassName={`${field} font-mono tracking-[0.18em] uppercase`}
+            helpClassName="mt-1.5 text-xs text-slate-600"
+            help={
+              ocrBusy
+                ? "You can type the VIN while the photo is being read."
+                : vinSource === "barcode"
+                  ? "Read from barcode / QR on your photo. Edit if anything looks off."
+                  : vinSource === "ocr"
+                    ? "Detected from plate text in your photo. Edit if anything looks off."
+                    : "Type the 17-character VIN carefully. Estimators need it for exact parts."
+            }
+          />
+          {status === "error" && message ? (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+              {message}
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {ocrTimedOut ? (
+              <button
+                type="button"
+                className="btn-primary flex-1"
+                onClick={() => {
+                  setOcrTimedOut(false);
+                  setVinSource("manual");
+                  document.getElementById(`${uid}-vin`)?.focus();
+                }}
+              >
+                Enter manually
+              </button>
+            ) : null}
+            <button type="button" className="btn-ghost-dark flex-1" onClick={retakeVinPhoto}>
+              {ocrTimedOut ? "Retake photo" : "Retake VIN photo"}
+            </button>
+            {!ocrTimedOut ? (
+              <button type="button" className="btn-primary flex-1" onClick={confirmVinAndContinue}>
+                Confirm VIN &amp; continue
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+          {vin && isValidVinFormat(vin) && !isValidVinCheckDigit(vin) ? (
+            <button
+              type="button"
+              className="btn-ghost-dark w-full"
+              onClick={() => {
+                setVinConfirmed(true);
+                setMessage("");
+                setStatus("idle");
+              }}
+            >
+              VIN is correct, continue anyway
+            </button>
+          ) : null}
         </div>
       </div>
     );
@@ -807,6 +981,7 @@ export function GuidedPhotoCapture({
             type="button"
             className="btn-ghost-dark flex-1"
             onClick={() => {
+              cancelVinRead(true);
               setShotIndex(0);
               setPhase("capture");
             }}
@@ -895,12 +1070,35 @@ export function GuidedPhotoCapture({
           {shotIndex > 0 ? (
             <button
               type="button"
-              className="shrink-0 rounded-xl bg-white/10 px-2.5 py-2 text-sm font-semibold text-white/90 hover:bg-white/15"
+              className="shrink-0 rounded-xl border border-white bg-white px-2.5 py-2 text-sm font-semibold text-navy-950 hover:bg-blue-50"
               onClick={() => setShotIndex((i) => Math.max(0, i - 1))}
               aria-label="Previous step"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
+          ) : null}
+        </div>
+        <div className="mt-3">
+          <VinField
+            id={`${uid}-capture-vin`}
+            value={vin}
+            onChange={(next) => {
+              setVin(next);
+              setVinSource("manual");
+            }}
+            onConfirmedChange={setVinConfirmed}
+            onPendingChange={setVinScanPending}
+            dark
+            label="VIN #"
+            labelClassName="mb-1.5 block text-xs font-bold uppercase tracking-wide text-white"
+            helpClassName="mt-1.5 text-xs leading-relaxed text-white/85"
+            inputClassName="w-full rounded-md border border-white/60 bg-navy-900 px-3.5 py-3 text-[0.95rem] font-medium uppercase tracking-[0.14em] text-white outline-none placeholder:text-white/70 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 font-mono"
+            help="Type the VIN or scan the barcode / QR before you add photos."
+          />
+          {status === "error" && message ? (
+            <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+              {message}
+            </p>
           ) : null}
         </div>
       </div>
@@ -960,7 +1158,7 @@ export function GuidedPhotoCapture({
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-4 sm:justify-center sm:gap-6 sm:px-5 sm:py-5">
         <button
           type="button"
-          className="btn-ghost-light !min-h-12 !flex-1 !rounded-full !px-3 !text-sm sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4"
+          className="inline-flex min-h-12 !flex-1 items-center justify-center gap-2 rounded-full border border-white bg-white px-3 text-sm font-bold text-navy-950 hover:bg-blue-50 sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4"
           onClick={() => setFacingMode((m) => (m === "environment" ? "user" : "environment"))}
           aria-label="Switch camera"
         >
@@ -984,7 +1182,7 @@ export function GuidedPhotoCapture({
 
         <button
           type="button"
-          className="btn-ghost-light !min-h-12 !flex-1 !rounded-full !px-3 !text-sm sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4"
+          className="inline-flex min-h-12 !flex-1 items-center justify-center gap-2 rounded-full border border-white bg-white px-3 text-sm font-bold text-navy-950 hover:bg-blue-50 disabled:opacity-50 sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4"
           onClick={() => fileInputRef.current?.click()}
           disabled={capturing || ocrBusy}
         >
@@ -1019,14 +1217,14 @@ export function GuidedPhotoCapture({
                       ? "bg-emerald-500/25 text-emerald-200"
                       : active
                         ? "bg-blue-600 text-white ring-2 ring-blue-300/60"
-                        : "bg-white/10 text-white/70"
+                        : "bg-white/20 text-white"
                   }`}
                   aria-label={`${s.label}${done ? " captured" : ""}${active ? " current" : ""}`}
                 >
                   <span className="text-sm leading-none">
                     {done ? "✓" : s.short.slice(0, 2)}
                   </span>
-                  <span className="max-w-[3.5rem] truncate text-[0.62rem] opacity-80">{s.short}</span>
+                  <span className="max-w-[3.5rem] truncate text-[0.62rem] text-white">{s.short}</span>
                 </button>
               </li>
             );

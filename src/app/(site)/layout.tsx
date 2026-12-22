@@ -8,6 +8,7 @@ import { RevealObserver } from "@/components/ui/Reveal";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { localBusinessJsonLd } from "@/lib/seo";
 import { Chatbot } from "@/components/chatbot/Chatbot";
+import { ChatbotLauncherFallback } from "@/components/chatbot/ChatbotLauncherFallback";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 import { CookieConsentBanner } from "@/components/consent/CookieConsentBanner";
 
@@ -30,7 +31,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         <MobileCtaBar />
         <EstimateDrawer />
         <RevealObserver />
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChatbotLauncherFallback />}>
           <Chatbot />
         </Suspense>
         <Suspense fallback={null}>

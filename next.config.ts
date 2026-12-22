@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/review-rewards",
+        destination: "/rewards",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

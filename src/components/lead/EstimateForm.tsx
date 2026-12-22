@@ -7,7 +7,8 @@ import { getAttribution } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { services } from "@/lib/services";
 import { TrackedA } from "@/components/ui/TrackedLink";
-import { isValidVinFormat, normalizeVin, vinHelpText } from "@/lib/vin";
+import { isAcceptableManualVin, isValidVinCheckDigit, isValidVinFormat, normalizeVin } from "@/lib/vin";
+import { VinField } from "@/components/lead/VinField";
 import { PhotoAttachField } from "@/components/lead/PhotoAttachField";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -32,7 +33,9 @@ export function EstimateForm({
   const [started, setStarted] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [vin, setVin] = useState("");
-  /** Guided photo estimate already collected VIN — keep it off the visible form. */
+  const [vinConfirmed, setVinConfirmed] = useState(false);
+  const [vinPending, setVinPending] = useState(false);
+  /** Guided capture already collected the VIN, so keep it off the form. */
   const [vinFromGuided, setVinFromGuided] = useState(false);
   const showVinField = photos.length > 0 && !vinFromGuided;
 
@@ -71,10 +74,22 @@ export function EstimateForm({
       return;
     }
 
-    if (vinNorm && !isValidVinFormat(vinNorm)) {
+    if (vinNorm && !isAcceptableManualVin(vinNorm)) {
       setStatus("error");
       setMessage("VIN must be 17 characters and cannot include I, O, or Q. Leave blank if you do not have it yet.");
       track("estimate_form_error", { reason: "invalid_vin", source });
+      return;
+    }
+    if (vinPending) {
+      setStatus("error");
+      setMessage("Confirm the scanned VIN before submitting.");
+      track("estimate_form_error", { reason: "vin_unconfirmed", source });
+      return;
+    }
+    if (vinNorm && isValidVinFormat(vinNorm) && !isValidVinCheckDigit(vinNorm) && !vinConfirmed) {
+      setStatus("error");
+      setMessage("Confirm the VIN before submitting. The check digit does not match.");
+      track("estimate_form_error", { reason: "vin_check_digit", source });
       return;
     }
 
@@ -118,6 +133,8 @@ export function EstimateForm({
       form.reset();
       setPhotos([]);
       setVin("");
+      setVinConfirmed(false);
+      setVinPending(false);
       setVinFromGuided(false);
     } catch (err) {
       setStatus("error");
@@ -284,11 +301,14 @@ export function EstimateForm({
           if (next.length === 0) {
             setVinFromGuided(false);
             setVin("");
+            setVinConfirmed(false);
+            setVinPending(false);
           }
           markStart();
         }}
         onVinCaptured={(detected) => {
           setVin(detected);
+          setVinConfirmed(true);
           setVinFromGuided(true);
           markStart();
         }}
@@ -302,29 +322,16 @@ export function EstimateForm({
       />
 
       {showVinField ? (
-        <div>
-          <label className={label} htmlFor={`${id}-vin`}>
-            VIN #
-          </label>
-          <input
-            id={`${id}-vin`}
-            name="vin"
-            inputMode="text"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={20}
-            className={`${field} font-mono tracking-wider uppercase`}
-            placeholder="17-character VIN (recommended)"
-            value={vin}
-            onChange={(e) => setVin(normalizeVin(e.target.value).slice(0, 17))}
-            aria-describedby={`${id}-vin-help`}
-          />
-          <p id={`${id}-vin-help`} className="mt-1.5 text-xs leading-relaxed text-slate-600">
-            {vinHelpText(vin) ||
-              "Estimators use the VIN to pull exact parts and options. Usually on the dash near the windshield or the driver door jamb."}
-          </p>
-        </div>
+        <VinField
+          id={`${id}-vin`}
+          value={vin}
+          onChange={setVin}
+          onConfirmedChange={setVinConfirmed}
+          onPendingChange={setVinPending}
+          labelClassName={label}
+          inputClassName={`${field} font-mono tracking-wider uppercase`}
+          help="Scan the VIN or type the 17 characters from the dash or driver door jamb."
+        />
       ) : null}
 
       {/* Honeypot - visually and accessibly hidden */}
