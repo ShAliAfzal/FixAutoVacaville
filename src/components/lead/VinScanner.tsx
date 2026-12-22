@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, X, Zap } from "lucide-react";
 import { decodeVinPayloadsFromCanvas } from "@/lib/vinBarcode";
-import { extractVinFromPayload } from "@/lib/vinPayload";
+import { bestVinFromPayloads } from "@/lib/vinPayload";
 import { isVinReadAbort, recognizeVinFromImage } from "@/lib/vinOcr";
 import { loadVinImage } from "@/lib/vinImage";
 import { isValidVinFormat, isValidYearCode, ocrVinCandidates } from "@/lib/vin";
@@ -99,20 +99,17 @@ export function VinScanner({ open, onClose, onDetected }: Props) {
 
   const considerPayloads = useCallback(
     (payloads: string[]) => {
-      for (const payload of payloads) {
-        const hit = extractVinFromPayload(payload);
-        if (!hit) continue;
-        const verified = hit.checkDigitOk && hit.yearCodeOk;
-        finish({
-          vin: hit.vin,
-          method: "barcode",
-          verified,
-          corrected: false,
-          candidates: [hit.vin],
-        });
-        return true;
-      }
-      return false;
+      const hit = bestVinFromPayloads(payloads);
+      if (!hit) return false;
+      const verified = hit.checkDigitOk && hit.yearCodeOk;
+      finish({
+        vin: hit.vin,
+        method: "barcode",
+        verified,
+        corrected: false,
+        candidates: [hit.vin],
+      });
+      return true;
     },
     [finish],
   );

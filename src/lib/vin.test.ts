@@ -7,7 +7,7 @@ import {
   ocrVinCandidates,
 } from "@/lib/vin";
 import { extractVinCandidates } from "@/lib/vinOcr";
-import { extractVinFromPayload } from "@/lib/vinPayload";
+import { bestVinFromPayloads, extractVinFromPayload } from "@/lib/vinPayload";
 import {
   decodeVinWithNhtsa,
   clearVinDecodeCache,
@@ -16,7 +16,12 @@ import {
   vinLookupCopy,
 } from "@/lib/vinDecode";
 import { quoteReward } from "@/lib/rewards";
-import { priceReplyForQuery } from "@/lib/priceLookup";
+import {
+  isNamedServiceQuery,
+  priceReplyForQuery,
+  priceReplyForSelectedService,
+  shouldQuotePrice,
+} from "@/lib/priceLookup";
 
 describe("VIN validation", () => {
   it("accepts known valid VINs", () => {
@@ -59,6 +64,18 @@ describe("VIN payload extraction", () => {
 
   it("reads a registration barcode payload with extra fields", () => {
     expect(extractVinFromPayload("%01FTWW33P96EB84742C42252Y1")?.vin).toBe("1FTWW33P96EB84742");
+  });
+
+  it("prefers the check-digit VIN when a scan returns a misread beside the real one", () => {
+    expect(extractVinFromPayload("%01FTWW73P96EB84742173520992252Y1")?.vin).not.toBe(
+      "3P96EB84742173520",
+    );
+    expect(
+      bestVinFromPayloads([
+        "%01FTWW73P96EB84742173520992252Y1",
+        "%01FTWW33P96EB84742C42252Y1",
+      ])?.vin,
+    ).toBe("1FTWW33P96EB84742");
   });
 });
 
@@ -172,5 +189,44 @@ describe("price lookup", () => {
     const cost = priceReplyForQuery("tire rotation cost", "(707) 898-7313");
     expect(cost.kind).toBe("one");
     expect(cost.text).toContain("$35/25");
+  });
+
+  it("quotes the selected service and lists posted prices for a general price ask", () => {
+    const selected = priceReplyForQuery("how much", "(707) 898-7313", "oil-change");
+    expect(selected.kind).toBe("one");
+    expect(selected.text).toContain("Regular $65 / Synthetic $85");
+    const brakes = priceReplyForQuery("how much", "(707) 898-7313", "brakes");
+    expect(brakes.kind).toBe("none");
+    const general = priceReplyForQuery("what are your prices", "(707) 898-7313");
+    expect(general.kind).toBe("many");
+    expect(general.text).toContain("Here are our posted prices");
+    expect(general.text).toContain("Regular $65 / Synthetic $85");
+    expect(general.text).toContain("starting at $165 and up");
+    const named = priceReplyForQuery("smog", "(707) 898-7313");
+    expect(named.kind).toBe("one");
+    expect(named.text).toContain("$65+8.25");
+  });
+
+  it("treats a service name as a price ask without hijacking a normal answer", () => {
+    expect(shouldQuotePrice("how much is an oil change")).toBe(true);
+    expect(shouldQuotePrice("oil change")).toBe(true);
+    expect(isNamedServiceQuery("diagnostic")).toBe(true);
+    expect(shouldQuotePrice("2018 Honda Civic")).toBe(false);
+    expect(shouldQuotePrice("oil leak")).toBe(false);
+    const barePrice = priceReplyForQuery("price", "(707) 898-7313");
+    expect(barePrice.kind).toBe("many");
+    expect(barePrice.text).toContain("Here are our posted prices");
+    expect(barePrice.text).toContain("Oil change");
+  });
+
+  it("quotes a selected service price and asks the caller to phone when the list has none", () => {
+    const oil = priceReplyForSelectedService("oil-change", "(707) 898-7313");
+    expect(oil.kind).toBe("one");
+    expect(oil.text).toContain("Regular $65 / Synthetic $85");
+    const brakes = priceReplyForSelectedService("brakes", "(707) 898-7313");
+    expect(brakes.kind).toBe("none");
+    expect(brakes.text).toContain("call us");
+    expect(brakes.text).toContain("(707) 898-7313");
+    expect(brakes.text).toContain("price of this service");
   });
 });

@@ -312,3 +312,16 @@ details[open] > summary .faq-icon {
 .faq-icon {
   transition: transform 0.3s var(--ease-out-expo);
 }
+
+/* Preview chat bubbles cover page content on phones and tablets. */
+@media (max-width: 1024px) {
+  .chatbot-teaser {
+    display: none !important;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .chatbot-teaser {
+    display: none !important;
+  }
+}

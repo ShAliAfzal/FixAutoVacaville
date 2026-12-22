@@ -1,4 +1,4 @@
-import { extractVinFromPayload } from "@/lib/vinPayload";
+import { bestVinFromPayloads, extractVinFromPayload } from "@/lib/vinPayload";
 import { canvasToImageData, loadVinImage, rotateCanvas } from "@/lib/vinImage";
 
 type WorkerReply = { id: number; texts: string[]; error?: string };
@@ -102,17 +102,22 @@ export async function decodeVinPayloadsFromCanvas(
   const texts: string[] = [];
   const variants = [canvas];
   const longest = Math.max(canvas.width, canvas.height);
-  for (const target of [1400, 1600, 1800]) {
-    if (longest === target) continue;
-    const scale = target / longest;
-    const up = document.createElement("canvas");
-    up.width = Math.max(1, Math.round(canvas.width * scale));
-    up.height = Math.max(1, Math.round(canvas.height * scale));
-    const ctx = up.getContext("2d");
-    if (!ctx) continue;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(canvas, 0, 0, up.width, up.height);
-    variants.push(up);
+  // Smooth scaling first: small plate crops and glossy labels lose the data-matrix modules
+  // when the browser upscales with nearest-neighbor only. Keep nearest as a second pass.
+  for (const smooth of [true, false]) {
+    for (const target of [1400, 1600, 1800]) {
+      if (longest === target) continue;
+      const scale = target / longest;
+      const up = document.createElement("canvas");
+      up.width = Math.max(1, Math.round(canvas.width * scale));
+      up.height = Math.max(1, Math.round(canvas.height * scale));
+      const ctx = up.getContext("2d");
+      if (!ctx) continue;
+      ctx.imageSmoothingEnabled = smooth;
+      if (smooth) ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(canvas, 0, 0, up.width, up.height);
+      variants.push(up);
+    }
   }
   for (const variant of variants) {
     for (const degrees of rotations) {
@@ -161,11 +166,7 @@ export async function decodeVinFromBarcode(
       canvas = await loadVinImage(source);
     }
     const payloads = await decodeVinPayloadsFromCanvas(canvas, signal);
-    for (const payload of payloads) {
-      const hit = extractVinFromPayload(payload);
-      if (hit?.vin) return hit.vin;
-    }
-    return null;
+    return bestVinFromPayloads(payloads)?.vin ?? null;
   } catch (error) {
     if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
     return null;

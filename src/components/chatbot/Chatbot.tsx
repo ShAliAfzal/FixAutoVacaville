@@ -20,6 +20,7 @@ import {
   Minimize2,
   Phone,
   MessageSquare,
+  Receipt,
 } from "lucide-react";
 import {
   chatTeasers,
@@ -37,12 +38,10 @@ import { getAttribution, track } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { useLead } from "@/components/lead/LeadContext";
 import {
-  chatbotServicePriceReply,
-  chatbotServicePriceText,
-  isPriceQuestion,
-  PRICE_DETAILS,
-  PRICE_SHORT_NOTE,
   priceReplyForQuery,
+  priceReplyForSelectedService,
+  shouldQuotePrice,
+  shouldQuotePriceLoose,
 } from "@/lib/priceLookup";
 import { FloatingContactRail } from "@/components/layout/FloatingContactRail";
 
@@ -171,14 +170,14 @@ export function Chatbot() {
 
   // Keep rotating through services on general pages while the launcher is visible.
   useEffect(() => {
-    if (open || pathService) return;
+    if (open || pathService || handheld) return;
     const id = window.setInterval(() => {
       const idx = nextRotatingTeaserIndex();
       setTeaser(teaserAt(idx));
       setTeaserKey((k) => k + 1);
     }, TEASER_ROTATE_MS);
     return () => window.clearInterval(id);
-  }, [open, pathService]);
+  }, [open, pathService, handheld]);
 
   useEffect(() => {
     if (!open) return;
@@ -213,10 +212,16 @@ export function Chatbot() {
 
     const update = () => {
       const isMobile = mq.matches;
+      const hideOnHandheld = handheld || isMobile || window.innerWidth <= 1024;
+
+      setShowMobileLauncher(true);
+      if (hideOnHandheld) {
+        setShowTeaserBubble(false);
+        return;
+      }
 
       if (!hideTeaserUntilScroll) {
         setShowTeaserBubble(true);
-        setShowMobileLauncher(true);
         return;
       }
 
@@ -238,12 +243,7 @@ export function Chatbot() {
         }
       }
 
-      setShowMobileLauncher(true);
-      if (isMobile && (pathname === "/" || pathname === "/estimate" || pathname === "/es")) {
-        setShowTeaserBubble(false);
-      } else {
-        setShowTeaserBubble(pastForm);
-      }
+      setShowTeaserBubble(pastForm);
     };
 
     update();
@@ -255,7 +255,7 @@ export function Chatbot() {
       window.removeEventListener("resize", update);
       mq.removeEventListener("change", update);
     };
-  }, [hideTeaserUntilScroll, pathname]);
+  }, [handheld, hideTeaserUntilScroll, pathname]);
 
   useEffect(() => {
     if (open && (step === "questions" || step === "contact")) {
@@ -296,7 +296,7 @@ export function Chatbot() {
   }
 
   function answerPriceQuestion(text: string) {
-    const reply = priceReplyForQuery(text, business.phone);
+    const reply = priceReplyForQuery(text, business.phone, serviceId);
     setMsgs((m) => [...m, { role: "user", text }]);
     setInput("");
     botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
@@ -352,20 +352,29 @@ export function Chatbot() {
     setStep("questions");
     setQIndex(0);
     setAnswers([]);
-    const price = chatbotServicePriceReply(id);
-    const priceLine = price
-      ? `\n${price}\n${PRICE_SHORT_NOTE}`
-      : "\nThat price depends on the vehicle, and this service is not on the posted price list. I can take a quote request, or you can call the shop.";
-    botSay(
-      `Great, ${svc.label.toLowerCase()}.${priceLine}\n${svc.questions[0]?.prompt || "Tell us a bit more."}`,
-      price ? PRICE_DETAILS : undefined,
-    );
+    botSay(`Great, ${svc.label.toLowerCase()}.\n${svc.questions[0]?.prompt || "Tell us a bit more."}`);
+  }
+
+  function showCompletePriceList() {
+    if (typing) return;
+    const reply = priceReplyForQuery("what are your prices", business.phone);
+    track("chatbot_price_list", { path: pathname });
+    setMsgs((m) => [...m, { role: "user", text: "Complete price list" }]);
+    botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
+  }
+
+  function askSelectedServicePrice() {
+    if (!serviceId || typing) return;
+    const reply = priceReplyForSelectedService(serviceId, business.phone);
+    track("chatbot_service_price", { service: serviceId });
+    setMsgs((m) => [...m, { role: "user", text: "Want to know this service price" }]);
+    botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
   }
 
   function submitAnswer() {
     const text = input.trim();
     if (!text || !service) return;
-    if (isPriceQuestion(text)) {
+    if (shouldQuotePrice(text)) {
       answerPriceQuestion(text);
       return;
     }
@@ -391,7 +400,7 @@ export function Chatbot() {
     const field = contactFields[contactIdx];
     const value = input.trim();
     if (!value) return;
-    if (isPriceQuestion(value)) {
+    if (shouldQuotePrice(value)) {
       answerPriceQuestion(value);
       return;
     }
@@ -455,8 +464,8 @@ export function Chatbot() {
       if (!text) return;
       setMsgs((m) => [...m, { role: "user", text }]);
       setInput("");
-      if (isPriceQuestion(text) || priceReplyForQuery(text, business.phone).kind !== "none") {
-        const reply = priceReplyForQuery(text, business.phone);
+      if (shouldQuotePriceLoose(text)) {
+        const reply = priceReplyForQuery(text, business.phone, serviceId);
         botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
       } else {
         botSay("Choose a service above, or ask for a posted price such as an oil change or tire rotation.");
@@ -552,11 +561,6 @@ export function Chatbot() {
                       <p className="mt-0.5 truncate text-xs text-white/60">
                         {service ? `${service.label} · guided estimate` : "Collision · maintenance · estimates"}
                       </p>
-                      {serviceId && chatbotServicePriceText(serviceId) ? (
-                        <p className="mt-1 whitespace-pre-wrap text-[0.68rem] font-semibold leading-snug text-white/80">
-                          {chatbotServicePriceText(serviceId)}
-                        </p>
-                      ) : null}
                     </>
                   )}
                 </div>
@@ -617,11 +621,6 @@ export function Chatbot() {
                         <span className="text-[0.72rem] font-bold leading-tight text-navy-900">
                           {s.label}
                         </span>
-                        {chatbotServicePriceText(s.id) ? (
-                          <span className="text-[0.62rem] font-semibold leading-tight text-slate-500">
-                            {chatbotServicePriceText(s.id)}
-                          </span>
-                        ) : null}
                       </button>
                     );
                   })}
@@ -662,8 +661,7 @@ export function Chatbot() {
                           <span
                             className={`block text-[0.7rem] ${isCollision ? "text-white/55" : "text-slate-500"}`}
                           >
-                            {chatbotServicePriceText(s.id) ||
-                              (s.id === "collision-repair" ? "Accident repair" : "Paint & panels")}
+                            {s.id === "collision-repair" ? "Accident repair" : "Paint & panels"}
                           </span>
                         </span>
                       </button>
@@ -675,23 +673,43 @@ export function Chatbot() {
                     <p className="px-1 pt-1 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-slate-400">
                       Something else
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => selectService(otherService.id)}
-                      className="group flex w-full items-center gap-3 rounded-2xl border border-dashed border-navy-900/15 bg-white/80 px-3.5 py-3 text-left transition hover:border-blue-400/50 hover:bg-blue-50"
-                    >
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-mist text-navy-900 transition group-hover:bg-blue-600 group-hover:text-white">
-                        <MessageSquare className="h-4 w-4" />
-                      </span>
-                      <span>
-                        <span className="block text-sm font-extrabold text-navy-900">
-                          {otherService.label}
+                    <div className="grid gap-2">
+                      <button
+                        type="button"
+                        onClick={() => selectService(otherService.id)}
+                        className="group flex w-full items-center gap-3 rounded-2xl border border-dashed border-navy-900/15 bg-white/80 px-3.5 py-3 text-left transition hover:border-blue-400/50 hover:bg-blue-50"
+                      >
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mist text-navy-900 transition group-hover:bg-blue-600 group-hover:text-white">
+                          <MessageSquare className="h-4 w-4" />
                         </span>
-                        <span className="block text-[0.7rem] text-slate-500">
-                          Tell us what you need
+                        <span>
+                          <span className="block text-sm font-extrabold text-navy-900">
+                            {otherService.label}
+                          </span>
+                          <span className="block text-[0.7rem] text-slate-500">
+                            Tell us what you need
+                          </span>
                         </span>
-                      </span>
-                    </button>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={showCompletePriceList}
+                        disabled={typing}
+                        className="group flex w-full items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-3.5 py-3 text-left transition hover:border-blue-400 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-950 text-signal transition group-hover:bg-blue-600 group-hover:text-white">
+                          <Receipt className="h-4 w-4" />
+                        </span>
+                        <span>
+                          <span className="block text-sm font-extrabold text-navy-900">
+                            Price list
+                          </span>
+                          <span className="block text-[0.7rem] text-slate-500">
+                            Complete posted rates
+                          </span>
+                        </span>
+                      </button>
+                    </div>
                   </>
                 ) : null}
               </div>
@@ -745,6 +763,16 @@ export function Chatbot() {
           {/* Composer */}
           {(step === "greeting" || step === "questions" || step === "contact") && (
             <div className="shrink-0 border-t border-line/80 bg-white/95 p-3 backdrop-blur">
+              {serviceId && (step === "questions" || step === "contact") ? (
+                <button
+                  type="button"
+                  onClick={askSelectedServicePrice}
+                  disabled={typing}
+                  className="mb-2 inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-navy-900 transition hover:border-blue-400 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Want to know this service price
+                </button>
+              ) : null}
               <div className="mb-2 flex items-center justify-between px-1">
                 <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-400">
                   {step === "greeting"
@@ -776,7 +804,11 @@ export function Chatbot() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") onSend();
                   }}
-                  placeholder="Type your answer…"
+                  placeholder={
+                    step === "greeting"
+                      ? "Ask a price or name a service…"
+                      : "Answer, or ask the price…"
+                  }
                   className="min-w-0 flex-1 rounded-2xl border border-line bg-mist/80 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15"
                 />
                 <button
@@ -819,7 +851,7 @@ export function Chatbot() {
         <button
           type="button"
           onClick={() => openChat()}
-          className="chatbot-teaser group relative mb-2 max-w-[220px] rounded-2xl rounded-br-md border border-navy-900/10 bg-paper px-4 py-3 text-left shadow-lift transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-18px_rgb(10_31_61_/_0.45)] md:max-w-[240px]"
+          className="chatbot-teaser group relative mb-2 hidden max-w-[220px] rounded-2xl rounded-br-md border border-navy-900/10 bg-paper px-4 py-3 text-left shadow-lift transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-18px_rgb(10_31_61_/_0.45)] lg:block md:max-w-[240px]"
           aria-label={`Open chat: ${teaser.headline}`}
         >
           <span className="absolute -right-1.5 bottom-3 h-3 w-3 rotate-45 border-b border-r border-navy-900/10 bg-paper" />

@@ -5,7 +5,7 @@ import {
   ocrVinCandidates,
 } from "@/lib/vin";
 import { decodeVinFromBarcode, decodeVinPayloadsFromCanvas } from "@/lib/vinBarcode";
-import { extractVinFromPayload } from "@/lib/vinPayload";
+import { bestVinFromPayloads } from "@/lib/vinPayload";
 import { invertCanvas, loadVinImage, prepareCleanOcrCanvas, prepareOcrCanvas, rotateCanvas } from "@/lib/vinImage";
 
 export const VIN_READ_TIMEOUT_MS = 15_000;
@@ -187,19 +187,17 @@ async function recognizeVinFromImageInner(
 
   const payloads = await decodeVinPayloadsFromCanvas(canvas, signal);
   throwIfVinReadAborted(signal);
-  for (const payload of payloads) {
-    const hit = extractVinFromPayload(payload);
-    if (hit?.vin) {
-      return {
-        vin: hit.vin,
-        rawText: hit.vin,
-        confidence: 100,
-        method: "barcode",
-        candidates: [hit.vin],
-        corrected: false,
-        checkDigitOk: hit.checkDigitOk,
-      };
-    }
+  const barcodeHit = bestVinFromPayloads(payloads);
+  if (barcodeHit?.vin) {
+    return {
+      vin: barcodeHit.vin,
+      rawText: barcodeHit.vin,
+      confidence: 100,
+      method: "barcode",
+      candidates: [barcodeHit.vin],
+      corrected: false,
+      checkDigitOk: barcodeHit.checkDigitOk,
+    };
   }
 
   // Keep the previous single-image barcode helper as a last barcode attempt.
