@@ -30,6 +30,14 @@ describe("client review answers", () => {
     });
   });
 
+  it("drops a FAQ answer after it is put back to the original wording", () => {
+    const answers = sanitizeReviewAnswers({
+      "faq:rental:3":
+        "We update you as parts and labor progress. Contact your adjuster before your authorized rental days run out so coverage can be extended when appropriate.",
+    });
+    expect(answers).toEqual({});
+  });
+
   it("saves only FAQ answers that were edited", () => {
     const answers = sanitizeReviewAnswers({
       "faq:collision-repair:0": "No. In California you have the right to choose the repair shop that fixes your vehicle. Your insurer may suggest a shop, but the decision is yours. Tell your adjuster you are using Fix Auto Vacaville and we will take it from there.",

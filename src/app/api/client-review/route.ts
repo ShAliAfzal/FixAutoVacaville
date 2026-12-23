@@ -63,16 +63,16 @@ export async function POST(req: Request) {
   const reviewerName =
     typeof body.reviewerName === "string" ? body.reviewerName.trim().slice(0, REVIEW_NAME_MAX) : "";
   const answers = sanitizeReviewAnswers(body.answers);
-  if (Object.keys(answers).length === 0) {
+  const previous = await prisma.clientReview.findFirst({
+    orderBy: { createdAt: "desc" },
+  });
+  const previousAnswers = previous ? answersMapFromStored(previous.answersJson) : {};
+  if (Object.keys(answers).length === 0 && Object.keys(previousAnswers).length === 0) {
     return privateJson(
       { ok: false, error: "Please fill in at least one answer before sending." },
       400,
     );
   }
-
-  const previous = await prisma.clientReview.findFirst({
-    orderBy: { createdAt: "desc" },
-  });
   const savedAt = new Date().toISOString();
   const labeled = labeledReviewAnswers(
     answers,

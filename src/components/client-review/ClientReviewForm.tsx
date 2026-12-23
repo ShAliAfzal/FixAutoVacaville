@@ -110,14 +110,17 @@ export function ClientReviewForm({ catalog, initialReview }: Props) {
   const [companyWebsite, setCompanyWebsite] = useState("");
 
   const filledCount = useMemo(() => {
+    const keys = new Set([...Object.keys(answers), ...Object.keys(savedAnswers)]);
     let count = 0;
-    for (const [key, value] of Object.entries(answers)) {
-      if (!value.trim()) continue;
-      if (originals[key] && value.trim() === originals[key].trim()) continue;
-      count += 1;
+    for (const key of keys) {
+      const current = (answers[key] ?? originals[key] ?? "").trim();
+      const saved = (savedAnswers[key] ?? originals[key] ?? "").trim();
+      const currentStored = originals[key] && current === originals[key].trim() ? "" : current;
+      const savedStored = originals[key] && saved === originals[key].trim() ? "" : saved;
+      if (currentStored || savedStored) count += 1;
     }
     return count;
-  }, [answers, originals]);
+  }, [answers, originals, savedAnswers]);
 
   useEffect(() => {
     try {
@@ -127,7 +130,11 @@ export function ClientReviewForm({ catalog, initialReview }: Props) {
         answers?: Record<string, string>;
         savedAt?: string;
       };
-      if (draft.savedAt && initialReview?.savedAt && draft.savedAt === initialReview.savedAt) return;
+      if (!initialReview) {
+        window.localStorage.removeItem(DRAFT_KEY);
+        return;
+      }
+      if (draft.savedAt && draft.savedAt === initialReview.savedAt) return;
       if (draft.answers && Object.keys(draft.answers).length > 0) {
         setAnswers((current) => ({ ...current, ...draft.answers }));
       }
