@@ -310,12 +310,10 @@ function withNote(text: string): string {
   return `${text}\n${PRICE_SHORT_NOTE}`;
 }
 
-function noneReply(shopPhone: string, serviceSpecific = false): PriceReply {
+function noneReply(shopPhone: string): PriceReply {
   return {
     kind: "none",
-    text: serviceSpecific
-      ? `You can call us at ${shopPhone} to know the price of this service.`
-      : `That price depends on the vehicle, and it is not on our posted list, so I will not guess one. I can take a quote request, or you can call the shop at ${shopPhone}.`,
+    text: `Pricing depends on the vehicle and the work needed, so I cannot quote it in chat. I can take your request and the shop will follow up, or you can call ${shopPhone}.`,
     details: "",
   };
 }
@@ -324,7 +322,7 @@ function noneReply(shopPhone: string, serviceSpecific = false): PriceReply {
 export function priceReplyForSelectedService(serviceId: string, shopPhone: string): PriceReply {
   const items = pricesForChatbotService(serviceId);
   if (items.length) return replyForItems(items, shopPhone);
-  return noneReply(shopPhone, true);
+  return noneReply(shopPhone);
 }
 
 function replyForItems(items: ServicePrice[], shopPhone: string): PriceReply {
@@ -344,16 +342,7 @@ function replyForItems(items: ServicePrice[], shopPhone: string): PriceReply {
       details: PRICE_DETAILS,
     };
   }
-  return noneReply(shopPhone, true);
-}
-
-function postedPriceListReply(): PriceReply {
-  return {
-    kind: "many",
-    items: SERVICE_PRICES,
-    text: withNote(`Here are our posted prices:\n${SERVICE_PRICES.map((item) => `• ${spokenListedPrice(item)}`).join("\n")}`),
-    details: PRICE_DETAILS,
-  };
+  return noneReply(shopPhone);
 }
 
 export function priceReplyForQuery(
@@ -367,9 +356,8 @@ export function priceReplyForQuery(
   const namedService = findChatbotServiceInQuery(query);
   if (namedService) return priceReplyForSelectedService(namedService, shopPhone);
 
-  if (isPriceQuestion(query)) {
-    if (selectedServiceId) return priceReplyForSelectedService(selectedServiceId, shopPhone);
-    return postedPriceListReply();
+  if (isPriceQuestion(query) && selectedServiceId) {
+    return priceReplyForSelectedService(selectedServiceId, shopPhone);
   }
 
   return noneReply(shopPhone);

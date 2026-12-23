@@ -137,6 +137,9 @@ export function getChatbotService(id: string) {
   return chatbotServices.find((s) => s.id === id);
 }
 
+/** True when the visitor is asking about cost, not answering the current prompt. */
+export { isPriceQuestion } from "@/lib/priceLookup";
+
 export function inferServiceFromPath(pathname: string): ChatbotServiceId | null {
   const match = pathname.match(/\/services\/([a-z0-9-]+)/i);
   if (!match) return null;

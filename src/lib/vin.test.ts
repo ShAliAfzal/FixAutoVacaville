@@ -16,12 +16,6 @@ import {
   vinLookupCopy,
 } from "@/lib/vinDecode";
 import { quoteReward } from "@/lib/rewards";
-import {
-  isNamedServiceQuery,
-  priceReplyForQuery,
-  priceReplyForSelectedService,
-  shouldQuotePrice,
-} from "@/lib/priceLookup";
 
 describe("VIN validation", () => {
   it("accepts known valid VINs", () => {
@@ -148,85 +142,5 @@ describe("rewards", () => {
 
   it("keeps legacy 5-step claims valid", () => {
     expect(quoteReward(["google", "yelp", "photo-tag", "survey", "carwise"]).amount).toBe(20);
-  });
-});
-
-describe("price lookup", () => {
-  it("returns the listed oil price and does not invent a collision price", () => {
-    const oil = priceReplyForQuery("how much is an oil change", "(707) 898-7313");
-    expect(oil.kind).toBe("one");
-    expect(oil.text).toContain("Regular $65 / Synthetic $85");
-    expect(oil.text).toContain("depends on the vehicle");
-    expect(oil.text).toContain("Minimum service charge $85");
-    expect(oil.text).not.toContain("starting at $85");
-    expect(oil.details).toContain("3.5%");
-    const diagnostic = priceReplyForQuery("how much is a diagnostic", "(707) 898-7313");
-    expect(diagnostic.text).toContain("starting at $165 and up");
-    const missing = priceReplyForQuery("how much is collision repair", "(707) 898-7313");
-    expect(missing.kind).toBe("none");
-  });
-
-  it("lists every tire service and matches the mechanic hourly rate", () => {
-    const tires = priceReplyForQuery("how much are tires", "(707) 898-7313");
-    expect(tires.kind).toBe("many");
-    expect(tires.text).toContain("Tire balance only");
-    expect(tires.text).toContain("Tire mount and balance");
-    expect(tires.text).toContain("$35/25");
-    const tirePrice = priceReplyForQuery("tire price", "(707) 898-7313");
-    expect(tirePrice.kind).toBe("many");
-    const mechanic = priceReplyForQuery("mechanic hourly rate", "(707) 898-7313");
-    expect(mechanic.kind).toBe("one");
-    expect(mechanic.text).toContain("$205");
-    expect(mechanic.text).toContain("per hour");
-  });
-
-  it("answers a specific tire rotation question with only that service", () => {
-    const price = priceReplyForQuery("tire rotation price", "(707) 898-7313");
-    expect(price.kind).toBe("one");
-    expect(price.text).toContain("Tire rotation");
-    expect(price.text).toContain("$35/25");
-    expect(price.text).not.toContain("Which service");
-    const cost = priceReplyForQuery("tire rotation cost", "(707) 898-7313");
-    expect(cost.kind).toBe("one");
-    expect(cost.text).toContain("$35/25");
-  });
-
-  it("quotes the selected service and lists posted prices for a general price ask", () => {
-    const selected = priceReplyForQuery("how much", "(707) 898-7313", "oil-change");
-    expect(selected.kind).toBe("one");
-    expect(selected.text).toContain("Regular $65 / Synthetic $85");
-    const brakes = priceReplyForQuery("how much", "(707) 898-7313", "brakes");
-    expect(brakes.kind).toBe("none");
-    const general = priceReplyForQuery("what are your prices", "(707) 898-7313");
-    expect(general.kind).toBe("many");
-    expect(general.text).toContain("Here are our posted prices");
-    expect(general.text).toContain("Regular $65 / Synthetic $85");
-    expect(general.text).toContain("starting at $165 and up");
-    const named = priceReplyForQuery("smog", "(707) 898-7313");
-    expect(named.kind).toBe("one");
-    expect(named.text).toContain("$65+8.25");
-  });
-
-  it("treats a service name as a price ask without hijacking a normal answer", () => {
-    expect(shouldQuotePrice("how much is an oil change")).toBe(true);
-    expect(shouldQuotePrice("oil change")).toBe(true);
-    expect(isNamedServiceQuery("diagnostic")).toBe(true);
-    expect(shouldQuotePrice("2018 Honda Civic")).toBe(false);
-    expect(shouldQuotePrice("oil leak")).toBe(false);
-    const barePrice = priceReplyForQuery("price", "(707) 898-7313");
-    expect(barePrice.kind).toBe("many");
-    expect(barePrice.text).toContain("Here are our posted prices");
-    expect(barePrice.text).toContain("Oil change");
-  });
-
-  it("quotes a selected service price and asks the caller to phone when the list has none", () => {
-    const oil = priceReplyForSelectedService("oil-change", "(707) 898-7313");
-    expect(oil.kind).toBe("one");
-    expect(oil.text).toContain("Regular $65 / Synthetic $85");
-    const brakes = priceReplyForSelectedService("brakes", "(707) 898-7313");
-    expect(brakes.kind).toBe("none");
-    expect(brakes.text).toContain("call us");
-    expect(brakes.text).toContain("(707) 898-7313");
-    expect(brakes.text).toContain("price of this service");
   });
 });

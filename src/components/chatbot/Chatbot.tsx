@@ -20,7 +20,6 @@ import {
   Minimize2,
   Phone,
   MessageSquare,
-  Receipt,
 } from "lucide-react";
 import {
   chatTeasers,
@@ -28,6 +27,7 @@ import {
   getChatbotService,
   getTeaserForService,
   inferServiceFromPath,
+  isPriceQuestion,
   nextRotatingTeaserIndex,
   pickChatTeaser,
   teaserAt,
@@ -37,12 +37,7 @@ import {
 import { getAttribution, track } from "@/lib/tracker";
 import { business } from "@/lib/site";
 import { useLead } from "@/components/lead/LeadContext";
-import {
-  priceReplyForQuery,
-  priceReplyForSelectedService,
-  shouldQuotePrice,
-  shouldQuotePriceLoose,
-} from "@/lib/priceLookup";
+import { priceReplyForQuery } from "@/lib/priceLookup";
 import { FloatingContactRail } from "@/components/layout/FloatingContactRail";
 
 const TEASER_ROTATE_MS = 5500;
@@ -292,7 +287,7 @@ export function Chatbot() {
   function currentQuestionText() {
     if (step === "questions" && service) return service.questions[qIndex]?.prompt || "Tell us a bit more.";
     if (step === "contact") return `What is your ${contactFields[contactIdx].label.toLowerCase()}?`;
-    return "Choose a service above, or ask for a posted price such as an oil change or tire rotation.";
+    return "Choose a service above to get started.";
   }
 
   function answerPriceQuestion(text: string) {
@@ -355,26 +350,10 @@ export function Chatbot() {
     botSay(`Great, ${svc.label.toLowerCase()}.\n${svc.questions[0]?.prompt || "Tell us a bit more."}`);
   }
 
-  function showCompletePriceList() {
-    if (typing) return;
-    const reply = priceReplyForQuery("what are your prices", business.phone);
-    track("chatbot_price_list", { path: pathname });
-    setMsgs((m) => [...m, { role: "user", text: "Complete price list" }]);
-    botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
-  }
-
-  function askSelectedServicePrice() {
-    if (!serviceId || typing) return;
-    const reply = priceReplyForSelectedService(serviceId, business.phone);
-    track("chatbot_service_price", { service: serviceId });
-    setMsgs((m) => [...m, { role: "user", text: "Want to know this service price" }]);
-    botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
-  }
-
   function submitAnswer() {
     const text = input.trim();
     if (!text || !service) return;
-    if (shouldQuotePrice(text)) {
+    if (isPriceQuestion(text)) {
       answerPriceQuestion(text);
       return;
     }
@@ -400,7 +379,7 @@ export function Chatbot() {
     const field = contactFields[contactIdx];
     const value = input.trim();
     if (!value) return;
-    if (shouldQuotePrice(value)) {
+    if (isPriceQuestion(value)) {
       answerPriceQuestion(value);
       return;
     }
@@ -464,11 +443,11 @@ export function Chatbot() {
       if (!text) return;
       setMsgs((m) => [...m, { role: "user", text }]);
       setInput("");
-      if (shouldQuotePriceLoose(text)) {
+      if (isPriceQuestion(text)) {
         const reply = priceReplyForQuery(text, business.phone, serviceId);
         botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
       } else {
-        botSay("Choose a service above, or ask for a posted price such as an oil change or tire rotation.");
+        botSay("Choose a service above to get started.");
       }
       return;
     }
@@ -691,24 +670,6 @@ export function Chatbot() {
                           </span>
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={showCompletePriceList}
-                        disabled={typing}
-                        className="group flex w-full items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-3.5 py-3 text-left transition hover:border-blue-400 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-950 text-signal transition group-hover:bg-blue-600 group-hover:text-white">
-                          <Receipt className="h-4 w-4" />
-                        </span>
-                        <span>
-                          <span className="block text-sm font-extrabold text-navy-900">
-                            Price list
-                          </span>
-                          <span className="block text-[0.7rem] text-slate-500">
-                            Complete posted rates
-                          </span>
-                        </span>
-                      </button>
                     </div>
                   </>
                 ) : null}
@@ -763,20 +724,10 @@ export function Chatbot() {
           {/* Composer */}
           {(step === "greeting" || step === "questions" || step === "contact") && (
             <div className="shrink-0 border-t border-line/80 bg-white/95 p-3 backdrop-blur">
-              {serviceId && (step === "questions" || step === "contact") ? (
-                <button
-                  type="button"
-                  onClick={askSelectedServicePrice}
-                  disabled={typing}
-                  className="mb-2 inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-navy-900 transition hover:border-blue-400 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Want to know this service price
-                </button>
-              ) : null}
               <div className="mb-2 flex items-center justify-between px-1">
                 <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-400">
                   {step === "greeting"
-                    ? "Ask about a posted price"
+                    ? "Choose a service"
                     : step === "questions"
                       ? `Question ${qIndex + 1} of ${service?.questions.length || 3}`
                       : `Contact ${contactIdx + 1} of 3`}
@@ -806,8 +757,8 @@ export function Chatbot() {
                   }}
                   placeholder={
                     step === "greeting"
-                      ? "Ask a price or name a service…"
-                      : "Answer, or ask the price…"
+                      ? "Type a message or pick a service…"
+                      : "Type your answer…"
                   }
                   className="min-w-0 flex-1 rounded-2xl border border-line bg-mist/80 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15"
                 />

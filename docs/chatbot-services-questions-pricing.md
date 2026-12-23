@@ -1,0 +1,46 @@
+# Chat and pricing review for Fix Auto Vacaville
+
+Share this page with the client:
+
+**Local:** http://localhost:3001/client-review  
+**Live site, after deploy:** https://fixautovacaville.com/client-review
+
+The page is hidden from search engines. It is a simple review sheet the client can open on a phone or computer, fill in, print, or screenshot.
+
+## What the client will see
+
+1. How the chat handles prices today
+2. Prices already on the General Price list, ready to confirm or correct
+3. The 16 website services, with a blank for the price the chat should use
+4. The 3 questions the chat currently asks for each service
+5. The FAQ questions already on each service page
+6. Space for extra notes
+
+## How chat prices work now
+
+- If the customer asks for a price and that service is on the General Price list, the chat shows that posted price.
+- If the service is not on the list, the chat says pricing depends on the vehicle, offers to take the request, or gives (707) 898-7313.
+- The chat does not show the full price list.
+
+## Posted prices the chat can quote
+
+From `General Price list.docx`, updated 2/1/2026. Amounts are base prices without cert and tax. Minimum service charge $85. Additional 3.5% service fee.
+
+| Service | Posted price |
+|---------|--------------|
+| Paint and body labor | $155 per hour |
+| Mechanical labor | $205 per hour |
+| Paint and materials | $82 per hour |
+| Diagnostic | $165+ |
+| A/C recharge | $110+ |
+| Wheel alignment | $105+ |
+| Tire balance only | $15+ |
+| Tire mount and balance | $25+ |
+| Tire rotation / with service | $35/25 |
+| Oil change, regular / synthetic | $65 / $85 |
+| Smog inspection | $65+8.25 |
+| Safety check | $350 |
+| Vehicle detail | $225+ |
+| Minimum service charge | $85 |
+
+Website services with no posted price, such as brakes, batteries, collision, and towing, use the call or request reply until the client provides a price.
