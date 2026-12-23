@@ -92,9 +92,11 @@ Package: ${outName}
 Built: ${new Date().toISOString()}
 
 WHAT THIS PACKAGE INCLUDES
-- Next.js standalone server (all code changes: chatbot, floating contact icons,
-  terms page, contact/VIN form logic, blog cover images, etc.)
-- public/ assets (including new blog covers)
+- Next.js standalone server with the latest chatbot price replies
+- Chat quotes a posted General Price list amount when that service has one
+- Chat fallback for services with no posted price, or a general "how much?"
+- Private client review page at /client-review?key=CLIENT_REVIEW_KEY
+- public/ assets
 - prisma/ + setup-db.cmd
 - iis-server.js entry + web.config
 
@@ -116,6 +118,9 @@ DEPLOY STEPS (IIS)
      SENDGRID_FROM_NAME=flowTomorrow
      LEAD_NOTIFY_TO=vacaville@fixautousa.com
      LEAD_NOTIFY_BCC=socialaliafzal@gmail.com
+   Add CLIENT_REVIEW_KEY to the server .env if it is missing.
+   Share only this private review link:
+     https://fixautovacaville.com/client-review?key=CLIENT_REVIEW_KEY
 5. Ensure app pool = No Managed Code, and identity has Modify on:
      data\\
      logs\\
@@ -124,10 +129,13 @@ DEPLOY STEPS (IIS)
 7. Recycle the app pool.
 8. Smoke test:
      https://fixautovacaville.com/
-     https://fixautovacaville.com/terms
-     https://fixautovacaville.com/blog/auto-body-repair-in-vacaville
-     https://fixautovacaville.com/images/auto-body-repair-vacaville-technician-panel.jpg
-     Open chatbot — header must be fully visible above the page.
+     https://fixautovacaville.com/client-review
+       — without the private key this should be not found
+     https://fixautovacaville.com/client-review?key=CLIENT_REVIEW_KEY
+     Open chatbot on /services/oil-change, ask "how much"
+       — should quote Regular $65 / Synthetic $85
+     Open chatbot on /services/brakes, ask "how much"
+       — should offer to take the request or call (707) 898-7313
 
 NOTES
 - Uploads stay on disk under data\\uploads — do not delete that folder.

@@ -30,7 +30,7 @@ export default async function AdminSettingsPage() {
             </li>
             <li>
               <span className="font-bold text-navy-900">Developer</span> at{" "}
-              <code className="text-charcoal">/admin/developer/login</code>: blog and careers only.
+              <code className="text-charcoal">/admin/developer/login</code>: blog, careers, leads, and chat review.
             </li>
           </ul>
         </AdminPanel>

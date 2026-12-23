@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   Briefcase,
+  ClipboardList,
   ExternalLink,
   FileText,
   LayoutDashboard,
@@ -23,12 +24,14 @@ const STAFF_NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/leads", label: "Leads", icon: Users },
+  { href: "/admin/client-review", label: "Chat review", icon: ClipboardList },
   { href: "/admin/careers", label: "Applications", icon: Briefcase },
 ] as const;
 
 const DEVELOPER_NAV = [
   { href: "/admin/blog", label: "Blog", icon: FileText },
   { href: "/admin/leads", label: "Leads", icon: Users },
+  { href: "/admin/client-review", label: "Chat review", icon: ClipboardList },
   { href: "/admin/careers", label: "Careers", icon: Briefcase },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ] as const;

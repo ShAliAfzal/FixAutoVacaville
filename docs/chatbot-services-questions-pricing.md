@@ -1,11 +1,11 @@
 # Chat and pricing review for Fix Auto Vacaville
 
-Share this page with the client:
+Share this private page with the client. The link needs the `CLIENT_REVIEW_KEY` from the server `.env`:
 
-**Local:** http://localhost:3001/client-review  
-**Live site, after deploy:** https://fixautovacaville.com/client-review
+**Local:** http://localhost:3001/client-review?key=CLIENT_REVIEW_KEY  
+**Live site, after deploy:** https://fixautovacaville.com/client-review?key=CLIENT_REVIEW_KEY
 
-The page is hidden from search engines. It is a simple review sheet the client can open on a phone or computer, fill in, print, or screenshot.
+The page is private and not indexed. Search engines are told not to index or follow it, it is left out of the sitemap, and a visit without the private key or a staff login gets a not-found page. After the key is accepted, the browser keeps access so the client can reopen `/client-review`. The client fills in the boxes and clicks **Send review**. Saved answers stay on that page after a refresh, and you can read them in admin under **Chat review**. Each saved field shows the date it was last changed.
 
 ## What the client will see
 
@@ -13,7 +13,7 @@ The page is hidden from search engines. It is a simple review sheet the client c
 2. Prices already on the General Price list, ready to confirm or correct
 3. The 16 website services, with a blank for the price the chat should use
 4. The 3 questions the chat currently asks for each service
-5. The FAQ questions already on each service page
+5. The FAQ questions and answers already on each service page, with editable answers marked when changed
 6. Space for extra notes
 
 ## How chat prices work now

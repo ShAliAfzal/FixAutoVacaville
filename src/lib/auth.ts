@@ -153,6 +153,11 @@ export function canAccessAdminPath(role: AdminRole, pathname: string) {
     return role === "staff" || role === "developer";
   }
 
+  // Saved answers from the private client review page.
+  if (path === "/admin/client-review" || path.startsWith("/admin/client-review/")) {
+    return role === "staff" || role === "developer";
+  }
+
   const staffOps =
     path === "/admin" ||
     path.startsWith("/admin/analytics");

@@ -189,3 +189,13 @@ model LoginAttempt {
 
   @@index([ipHash, createdAt])
 }
+
+model ClientReview {
+  id           String   @id @default(cuid())
+  reviewerName String   @default("") @db.NVarChar(200)
+  answersJson  String   @db.NVarChar(Max)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([createdAt])
+}

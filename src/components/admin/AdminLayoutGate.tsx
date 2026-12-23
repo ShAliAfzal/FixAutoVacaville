@@ -24,7 +24,9 @@ export async function AdminLayoutGate({ children }: { children: React.ReactNode 
 
   if (!session) {
     const wantsDeveloper =
-      pathname.startsWith("/admin/blog") || pathname.startsWith("/admin/careers");
+      pathname.startsWith("/admin/blog") ||
+      pathname.startsWith("/admin/careers") ||
+      pathname.startsWith("/admin/client-review");
     redirect(wantsDeveloper ? "/admin/developer/login" : "/admin/login");
   }
 
