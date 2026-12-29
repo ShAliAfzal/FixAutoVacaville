@@ -305,14 +305,7 @@ export type PriceReply =
   | { kind: "many"; text: string; details: string; items: ServicePrice[] }
   | { kind: "none"; text: string; details: string };
 
-export const PRICE_SHORT_NOTE =
-  "Additional 3.5% service fee. Tax and certificate are extra.";
-
 export const PRICE_DETAILS = PRICE_LIST_NOTES.join(" ");
-
-function withNote(text: string): string {
-  return `${text}\n${PRICE_SHORT_NOTE}`;
-}
 
 function noneReply(shopPhone: string): PriceReply {
   return {
@@ -342,7 +335,7 @@ function replyForItems(items: ServicePrice[], shopPhone: string): PriceReply {
     return {
       kind: "one",
       item: items[0],
-      text: withNote(spokenListedPrice(items[0])),
+      text: spokenListedPrice(items[0]),
       details: PRICE_DETAILS,
     };
   }
@@ -350,7 +343,7 @@ function replyForItems(items: ServicePrice[], shopPhone: string): PriceReply {
     return {
       kind: "many",
       items,
-      text: withNote(`Which service do you mean?\n${items.map((item) => `• ${spokenListedPrice(item)}`).join("\n")}`),
+      text: `Which service do you mean?\n${items.map((item) => `• ${spokenListedPrice(item)}`).join("\n")}`,
       details: PRICE_DETAILS,
     };
   }

@@ -71,6 +71,14 @@ describe("chatbot price replies", () => {
     expect(reply.text).not.toContain("$");
   });
 
+  it.each([
+    "ac recharge", "oil change", "tires", "new tires", "brake job", "new battery", "wheel alignment",
+    "diagnostic", "smog", "safety check", "detailing", "towing",
+  ])("leaves the fee and tax line out of the answer for: %s", (service) => {
+    const reply = priceReplyForQuery(`how much is ${service}`, phone);
+    expect(reply.text).not.toMatch(/minimum|service fee|3\.5%|\btax\b|certificate/i);
+  });
+
   it("does not dump the full price list for a general how much question", () => {
     const general = priceReplyForQuery("how much?", phone);
     expect(general.kind).toBe("none");
