@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, X, Zap } from "lucide-react";
-import { areaInFrame, closeLanes, grab, openLanes, readStill, wholeOf, type Area, type Lane, type Lanes } from "@/lib/scan/lanes";
+import { captureStillAsFile } from "@/lib/captureVinStill";
+import { closeLanes, openLanes, readStill, type Lanes } from "@/lib/scan/lanes";
 import type { ScanResult } from "@/lib/scan/vote";
 import { loadVinImage } from "@/lib/vinImage";
 
 export type VinScanOutcome = {
   vin: string;
   method: "barcode" | "ocr";
-  /** The check digit and year code are right, and live text was read the same way in more than one frame. */
+  /** The check digit and year code are right. */
   verified: boolean;
   corrected: boolean;
   candidates: string[];
@@ -26,7 +27,6 @@ type Caps = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; ma
 
 const tune = (track: MediaStreamTrack, set: object) =>
   track.applyConstraints({ advanced: [set as MediaTrackConstraintSet] }).catch(() => undefined);
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function VinScanner({ open, onClose, onDetected }: Props) {
   return open ? <ScannerDialog onClose={onClose} onDetected={onDetected} /> : null;
@@ -87,7 +87,7 @@ function ScannerDialog({ onClose, onDetected }: Omit<Props, "open">) {
       setNote(text);
     };
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      return fail("Live scanning needs a secure (https) page. Take a photo of the VIN instead.");
+      return fail("The camera needs a secure (https) page. Take a photo of the VIN instead.");
     }
     try {
       const s = await navigator.mediaDevices.getUserMedia({
@@ -118,36 +118,8 @@ function ScannerDialog({ onClose, onDetected }: Omit<Props, "open">) {
     }
     if (!alive()) return;
     setPhase("live");
-    setNote("Fit the VIN, barcode or QR code inside the frame.");
-
-    const { code, text } = lanes.current!;
-    const area = (grow: number) => {
-      const v = video.current;
-      if (!v || v.readyState < 2 || !v.videoWidth || !frame.current) return null;
-      return areaInFrame(v, v.getBoundingClientRect(), frame.current.getBoundingClientRect(), grow);
-    };
-    const watch = async (lane: Lane, look: (turn: number) => { a: Area | null; max: number }) => {
-      if (!(await lane.ready)) return;
-      const canvas = document.createElement("canvas");
-      for (let turn = 0; alive(); turn++) {
-        const { a, max } = look(turn);
-        if (!a) {
-          await pause(80);
-          continue;
-        }
-        const { result, seen } = await lane.ask("live", grab(canvas, video.current!, a, max));
-        if (!alive()) return;
-        if (result) return finish(result, canvas);
-        if (seen) setNote("Reading the VIN. Hold still…");
-        await pause(30);
-      }
-    };
-    void watch(code, (turn) => ({ a: area(turn % 2 ? 0.35 : 0.08), max: turn % 4 === 3 ? 700 : 1600 }));
-    void watch(text, () => ({ a: area(0.1), max: 1600 }));
-    setTimeout(() => {
-      if (alive()) setNote("Not reading? Tilt to avoid glare, move back if it is blurry, or press the round button.");
-    }, 9000);
-  }, [finish, stopCamera]);
+    setNote("Fill the frame with the VIN, then tap the round button to take a photo.");
+  }, [stopCamera]);
 
   useEffect(() => {
     const el = dialog.current!;
@@ -171,39 +143,50 @@ function ScannerDialog({ onClose, onDetected }: Omit<Props, "open">) {
     };
   }, [start, stopCamera]);
 
-  async function read(picture: HTMLCanvasElement, areas?: Area[]) {
+  async function readPicture(picture: HTMLCanvasElement) {
     const mine = run.current;
     setPhase("photo");
     setNote("Reading the photo…");
-    const result = await readStill(lanes.current!, picture, areas);
+    const result = await readStill(lanes.current!, picture);
     if (run.current !== mine) return;
     if (result) return finish(result, picture);
     setPhase("off");
     setNote("No VIN found in that photo. Get closer, avoid glare, and keep all 17 characters in view.");
   }
 
-  async function shutter() {
-    const v = video.current!;
-    const near = areaInFrame(v, v.getBoundingClientRect(), frame.current!.getBoundingClientRect(), 0.15);
-    const still = document.createElement("canvas");
-    grab(still, v, { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight }, 4000);
+  async function readFile(file: File) {
     stopCamera();
-    await read(still, [near, wholeOf(still)]);
+    const mine = run.current;
+    setPhase("photo");
+    setNote("Reading the photo…");
+    const picture = await loadVinImage(file).catch(() => null);
+    if (run.current !== mine) return;
+    if (picture) return readPicture(picture);
+    setPhase("off");
+    setNote("That photo could not be opened. Try another image or type the VIN.");
+  }
+
+  async function shutter() {
+    const v = video.current;
+    const s = stream.current;
+    if (!v || !s) return;
+    setPhase("photo");
+    setNote("Taking the photo…");
+    try {
+      const file = await captureStillAsFile(s, v, "vin-still.jpg");
+      await readFile(file);
+    } catch {
+      stopCamera();
+      setPhase("off");
+      setNote("That photo could not be taken. Try again, upload a picture, or type the VIN.");
+    }
   }
 
   async function fromFile(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    stopCamera();
-    const mine = run.current;
-    setPhase("photo");
-    setNote("Opening the photo…");
-    const picture = await loadVinImage(file).catch(() => null);
-    if (run.current !== mine) return;
-    if (picture) return read(picture);
-    setPhase("off");
-    setNote("That photo could not be opened. Try another image or type the VIN.");
+    await readFile(file);
   }
 
   const track = () => stream.current?.getVideoTracks()[0];
@@ -273,7 +256,7 @@ function ScannerDialog({ onClose, onDetected }: Omit<Props, "open">) {
           ) : null}
           {phase === "off" ? (
             <button type="button" className={tool} onClick={() => void start()}>
-              Try live scan
+              Open camera
             </button>
           ) : null}
         </div>

@@ -28,6 +28,7 @@ import { compressImageFile } from "@/lib/imageCompress";
 import { business } from "@/lib/site";
 import { isValidVinCheckDigit, isValidVinFormat, normalizeVin } from "@/lib/vin";
 import { isVinReadAbort, recognizeVinFromImage, VIN_READ_TIMEOUT_MS } from "@/lib/vinOcr";
+import { captureStillAsFile } from "@/lib/captureVinStill";
 import { VinField } from "@/components/lead/VinField";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -47,7 +48,7 @@ const SHOTS: ShotDef[] = [
     id: "vin-plate",
     label: "VIN plate",
     short: "VIN",
-    hint: "Fill the frame with the dash VIN or door-jamb sticker. Include any barcode or QR so we can scan it automatically.",
+    hint: "Fill the frame with the dash VIN or door-jamb sticker, then tap the round button. We read the VIN from that photo.",
     overlay: "vin",
     required: true,
   },
@@ -211,8 +212,8 @@ export function GuidedPhotoCapture({
           audio: false,
           video: {
             facingMode: { ideal: facingMode },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
+            width: { ideal: 2560 },
+            height: { ideal: 1440 },
           },
         }),
         new Promise<never>((_, reject) =>
@@ -346,7 +347,7 @@ export function GuidedPhotoCapture({
     const keepManual = Boolean(vin && isValidVinFormat(vin) && vinSource === "manual");
     setOcrBusy(true);
     setOcrTimedOut(false);
-    setOcrNote("Scanning barcode / QR, then reading VIN characters. You can type the VIN while we read.");
+    setOcrNote("Reading the VIN from this photo. You can type the VIN while we read.");
     setMessage("");
     setStatus("idle");
     if (!keepManual) {
@@ -459,26 +460,35 @@ export function GuidedPhotoCapture({
   async function captureFromVideo() {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || !cameraOn || !current || capturing) return;
+    const stream = streamRef.current;
+    if (!video || !canvas || !stream || !cameraOn || !current || capturing) return;
     setCapturing(true);
     try {
-      const w = video.videoWidth || 1280;
-      const h = video.videoHeight || 720;
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, w, h);
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), "image/jpeg", 0.88),
-      );
-      if (!blob) return;
-      const raw = new File([blob], `${current.id}.jpg`, { type: "image/jpeg" });
-      const file =
-        current.id === "vin-plate" ? raw : await compressImageFile(raw, current.id);
+      let file: File;
+      if (current.id === "vin-plate") {
+        // Keep the still at photo quality and read it with the same path as an uploaded picture.
+        file = await captureStillAsFile(stream, video, "vin-plate.jpg");
+      } else {
+        const w = video.videoWidth || 1280;
+        const h = video.videoHeight || 720;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(video, 0, 0, w, h);
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), "image/jpeg", 0.88),
+        );
+        if (!blob) return;
+        const raw = new File([blob], `${current.id}.jpg`, { type: "image/jpeg" });
+        file = await compressImageFile(raw, current.id);
+      }
       storeFile(current.id, file);
       track("guided_photo_capture", { source, shot: current.id, method: "camera" });
       await afterShotStored(current.id, file);
+    } catch {
+      setStatus("error");
+      setMessage("That photo could not be taken. Try again, or add a photo from your gallery.");
     } finally {
       setCapturing(false);
     }
@@ -726,7 +736,7 @@ export function GuidedPhotoCapture({
                 : "Confirm your VIN"}
           </p>
           <p className="mt-1.5 text-sm text-white/85">
-            {ocrBusy ? "Scanning barcode / QR and plate text. You can type the VIN now." : ocrNote}
+            {ocrBusy ? "Reading the VIN from your photo. You can type it now." : ocrNote}
           </p>
         </div>
         <div className="space-y-4 p-5 sm:p-6">
@@ -741,7 +751,7 @@ export function GuidedPhotoCapture({
           {ocrBusy ? (
             <div className="flex items-center gap-3 rounded-2xl bg-mist px-4 py-3 text-sm font-semibold text-navy-900">
               <Loader2 className="h-5 w-5 animate-spin text-blue-600" aria-hidden="true" />
-              Extracting VIN…
+              Reading VIN from the photo…
             </div>
           ) : null}
           {ocrTimedOut ? (
@@ -1100,7 +1110,7 @@ export function GuidedPhotoCapture({
             labelClassName="mb-1.5 block text-xs font-bold uppercase tracking-wide text-white"
             helpClassName={`mt-1.5 text-xs leading-relaxed text-white/85 ${vin ? "" : "hidden sm:block"} [@media(max-height:500px)_and_(orientation:landscape)]:hidden`}
             inputClassName="w-full rounded-md border border-white/60 bg-navy-900 px-3.5 py-2.5 text-base font-medium uppercase tracking-[0.1em] sm:py-3 sm:tracking-[0.14em] text-white outline-none placeholder:text-white/70 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 font-mono"
-            help="Type the VIN or scan the barcode / QR before you add photos."
+            help="Take a photo of the VIN plate, upload one, or type the 17 characters."
           />
           {status === "error" && message ? (
             <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
