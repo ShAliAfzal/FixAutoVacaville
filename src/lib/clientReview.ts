@@ -31,8 +31,11 @@ export type ClientReviewCatalog = {
 };
 
 const postedByService: Record<string, string> = {
-  "oil-change": "Regular $65 / Synthetic $85",
-  tires: "Balance from $15, mount and balance from $25, rotation $35/25",
+  "oil-change": "Regular from $85",
+  tires: "New tires from $65, balance from $15, mount and balance from $25, rotation $35/25",
+  brakes: "Brake job from $175",
+  batteries: "New battery from $125",
+  towing: "No posted price. Chat says to ask for a discounted local tow-in with repairs.",
   detailing: "From $225",
 };
 

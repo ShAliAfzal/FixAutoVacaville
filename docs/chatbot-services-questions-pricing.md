@@ -24,23 +24,24 @@ The page is private and not indexed. Search engines are told not to index or fol
 
 ## Posted prices the chat can quote
 
-From `General Price list.docx`, updated 2/1/2026. Amounts are base prices without cert and tax. Minimum service charge $85. Additional 3.5% service fee.
+From `General Price list.docx`, updated 2/1/2026, with the client review corrections of 12/24/2026. Amounts are base prices without cert and tax. Additional 3.5% service fee.
 
 | Service | Posted price |
 |---------|--------------|
-| Paint and body labor | $155 per hour |
-| Mechanical labor | $205 per hour |
-| Paint and materials | $82 per hour |
 | Diagnostic | $165+ |
 | A/C recharge | $110+ |
 | Wheel alignment | $105+ |
+| New tires | $65+ |
 | Tire balance only | $15+ |
 | Tire mount and balance | $25+ |
 | Tire rotation / with service | $35/25 |
-| Oil change, regular / synthetic | $65 / $85 |
+| Oil change, regular | $85+ |
+| Brake job | $175+ |
+| New battery | $125+ |
 | Smog inspection | $65+8.25 |
 | Safety check | $350 |
 | Vehicle detail | $225+ |
-| Minimum service charge | $85 |
 
-Website services with no posted price, such as brakes, batteries, collision, and towing, use the call or request reply until the client provides a price.
+The chat does not quote labor rates, paint and materials, or a minimum service charge. For towing it says to ask for a discounted local tow-in with repairs.
+
+Website services with no posted price, such as suspension, transmission, and collision, use the call or request reply until the client provides a price.

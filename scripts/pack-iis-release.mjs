@@ -133,8 +133,10 @@ DEPLOY STEPS (IIS)
        — without the private key this should be not found
      https://fixautovacaville.com/client-review?key=CLIENT_REVIEW_KEY
      Open chatbot on /services/oil-change, ask "how much"
-       — should quote Regular $65 / Synthetic $85
+       — should quote Regular from $85 and up
      Open chatbot on /services/brakes, ask "how much"
+       — should quote a brake job from $175 and up
+     Open chatbot on /services/suspension, ask "how much"
        — should offer to take the request or call (707) 898-7313
 
 NOTES
