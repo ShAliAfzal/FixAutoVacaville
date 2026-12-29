@@ -1,4 +1,5 @@
 import {
+  CHATBOT_SERVICE_OFFERS,
   CHATBOT_SERVICE_PRICE_IDS,
   PRICE_LIST_NOTES,
   SERVICE_PRICES,
@@ -6,20 +7,19 @@ import {
 } from "@/data/servicePrices";
 
 const DISPLAY_LABELS: Record<string, string> = {
-  "paint-body-labor": "Paint and body labor",
-  "mechanical-labor": "Mechanical labor",
-  "paint-materials": "Paint and materials",
   diagnostic: "Diagnostic",
   "ac-recharge": "A/C recharge",
   "wheel-alignment": "Wheel alignment",
+  "tire-new": "New tires",
   "tire-balance-only": "Tire balance only",
   "tire-mount-balance": "Tire mount and balance",
   "tire-rotation": "Tire rotation",
   "oil-change": "Oil change",
+  "brake-job": "Brake job",
+  "new-battery": "New battery",
   smog: "Smog inspection",
   "safety-check": "Safety check",
   "vehicle-detail": "Detailing",
-  "minimum-service": "Minimum service charge",
 };
 
 const PRICE_INTENT_WORDS = new Set([
@@ -93,7 +93,7 @@ function money(price: string): string {
 }
 
 function displayAmount(item: ServicePrice): string {
-  if (item.id === "oil-change") return "Regular $65 / Synthetic $85";
+  if (item.id === "oil-change") return `Regular from ${money(item.price.slice(0, -1))}`;
   if (item.price.endsWith("+")) return `from ${money(item.price.slice(0, -1))}`;
   return money(item.price);
 }
@@ -125,9 +125,12 @@ export function chatbotServicePriceText(serviceId: string): string | null {
 /** Customer-facing price sentence. Amounts stay exactly as posted. */
 export function spokenListedPrice(item: ServicePrice): string {
   if (item.id === "oil-change") {
-    return "Oil change depends on the vehicle. Regular $65 / Synthetic $85.";
+    return `Oil change depends on the vehicle. Regular starts at ${money(item.price.slice(0, -1))} and up.`;
   }
   const label = DISPLAY_LABELS[item.id] || item.service;
+  if (item.id === "tire-new") {
+    return `${label} start at ${money(item.price.slice(0, -1))} and up.`;
+  }
   if (item.id === "tire-rotation" || item.id === "smog") {
     return `${label}: ${money(item.price)}.`;
   }
@@ -198,16 +201,18 @@ function isGenericTireQuery(query: string): boolean {
   return /\btires?\b/.test(query) && !/\b(balance|mount|rotation|rotate|rotating)\b/.test(query);
 }
 
-function isMechanicHourlyQuery(query: string): boolean {
-  return /\b(mechanic|mechanical)\b/.test(query) && /\b(hourly|hour|rate|rates|labor|labour)\b/.test(query);
+function isNewTireQuery(query: string): boolean {
+  return isGenericTireQuery(query) && /\b(new|replace|replacing|replacement|buy)\b/.test(query);
 }
 
-function isPaintBodyLaborQuery(query: string): boolean {
-  return /\b(paint|body)\b/.test(query) && /\b(labor|labour|hourly|hour|rate)\b/.test(query);
-}
-
-function isLaborRateQuery(query: string): boolean {
-  return /\b(labor|labour)\b/.test(query) && /\b(hourly|hour|rate|rates)\b/.test(query);
+/** Labor, paint materials, and minimum charge are not quoted in chat, at the shop's request. */
+function isUnquotedRateQuery(query: string): boolean {
+  return (
+    /\b(labor|labour|hourly|per hour|an hour)\b/.test(query) ||
+    /\b(mechanic|mechanical|paint|body|shop) rates?\b/.test(query) ||
+    /\bpaint (and |& )?materials?\b/.test(query) ||
+    /\bminimum\b/.test(query)
+  );
 }
 
 function pricesById(ids: string[]): ServicePrice[] {
@@ -219,9 +224,8 @@ function pricesById(ids: string[]): ServicePrice[] {
 export function matchPrices(query: string): ServicePrice[] {
   const q = normalizeQuery(query);
   if (!q || isOnlyPriceIntent(q)) return [];
-  if (isMechanicHourlyQuery(q)) return pricesById(["mechanical-labor"]);
-  if (isPaintBodyLaborQuery(q)) return pricesById(["paint-body-labor"]);
-  if (isLaborRateQuery(q)) return pricesById(["paint-body-labor", "mechanical-labor"]);
+  if (isUnquotedRateQuery(q)) return [];
+  if (isNewTireQuery(q)) return pricesById(["tire-new"]);
   if (isGenericTireQuery(q)) {
     return SERVICE_PRICES.filter((item) => item.id.startsWith("tire-"));
   }
@@ -302,7 +306,7 @@ export type PriceReply =
   | { kind: "none"; text: string; details: string };
 
 export const PRICE_SHORT_NOTE =
-  "Minimum service charge $85. Additional 3.5% service fee. Tax and certificate are extra.";
+  "Additional 3.5% service fee. Tax and certificate are extra.";
 
 export const PRICE_DETAILS = PRICE_LIST_NOTES.join(" ");
 
@@ -322,6 +326,14 @@ function noneReply(shopPhone: string): PriceReply {
 export function priceReplyForSelectedService(serviceId: string, shopPhone: string): PriceReply {
   const items = pricesForChatbotService(serviceId);
   if (items.length) return replyForItems(items, shopPhone);
+  const offer = CHATBOT_SERVICE_OFFERS[serviceId];
+  if (offer) {
+    return {
+      kind: "none",
+      text: `${offer} I can take your request and the shop will follow up, or you can call ${shopPhone}.`,
+      details: "",
+    };
+  }
   return noneReply(shopPhone);
 }
 
@@ -350,6 +362,8 @@ export function priceReplyForQuery(
   shopPhone: string,
   selectedServiceId?: string | null,
 ): PriceReply {
+  if (isUnquotedRateQuery(normalizeQuery(query))) return noneReply(shopPhone);
+
   const namedPrices = matchPrices(query);
   if (namedPrices.length) return replyForItems(namedPrices, shopPhone);
 

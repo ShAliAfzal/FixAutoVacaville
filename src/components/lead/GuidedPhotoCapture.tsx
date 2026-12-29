@@ -27,7 +27,7 @@ import { getAttribution } from "@/lib/tracker";
 import { compressImageFile } from "@/lib/imageCompress";
 import { business } from "@/lib/site";
 import { isValidVinCheckDigit, isValidVinFormat, normalizeVin } from "@/lib/vin";
-import { isVinReadAbort, recognizeVinFromImage } from "@/lib/vinOcr";
+import { isVinReadAbort, recognizeVinFromImage, VIN_READ_TIMEOUT_MS } from "@/lib/vinOcr";
 import { VinField } from "@/components/lead/VinField";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -359,9 +359,9 @@ export function GuidedPhotoCapture({
       setOcrSecondConfirm(false);
     }
     setPhase("vin");
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+    const timeoutId = window.setTimeout(() => controller.abort(), VIN_READ_TIMEOUT_MS);
     try {
-      const result = await recognizeVinFromImage(file, { guide: false, signal: controller.signal });
+      const result = await recognizeVinFromImage(file, { signal: controller.signal });
       if (job !== vinJobRef.current) return;
       if (
         keepManual ||
@@ -404,7 +404,7 @@ export function GuidedPhotoCapture({
       if (isVinReadAbort(error) || controller.signal.aborted) {
         setOcrTimedOut(true);
         setVinSource((current) => current || "manual");
-        setOcrNote("VIN reading stopped after 15 seconds. Enter the VIN manually or retake the photo.");
+        setOcrNote("VIN reading took too long. Enter the VIN manually or retake the photo.");
         return;
       }
       setVin("");
@@ -749,7 +749,7 @@ export function GuidedPhotoCapture({
               className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950"
               role="status"
             >
-              VIN reading stopped after 15 seconds. Enter the VIN manually or retake the photo.
+              VIN reading took too long. Enter the VIN manually or retake the photo.
             </p>
           ) : null}
           {!ocrBusy && vinSource === "manual" && !vin ? (
@@ -1035,16 +1035,17 @@ export function GuidedPhotoCapture({
   return (
     <div
       ref={rootRef}
-      className={`flex w-full min-w-0 flex-col overflow-hidden bg-navy-950 text-white ${
+      data-camera-capture
+      className={`flex w-full min-w-0 flex-col overflow-hidden bg-navy-950 text-white [@media(max-height:500px)_and_(orientation:landscape)]:grid [@media(max-height:500px)_and_(orientation:landscape)]:grid-cols-[minmax(0,1fr)_19rem] [@media(max-height:500px)_and_(orientation:landscape)]:grid-rows-[1fr_auto_auto] ${
         collectMode
-          ? "h-full min-h-0 border-0 shadow-none"
-          : "border-y border-white/10 shadow-[0_40px_80px_-28px_rgb(0_0_0_/_0.65)] sm:rounded-[1.75rem] sm:border sm:border-white/15 sm:ring-1 sm:ring-blue-400/25"
+          ? "h-full min-h-0 overflow-y-auto border-0 shadow-none"
+          : "min-h-[max(29rem,calc(100dvh-10.25rem))] sm:min-h-0 [@media(max-height:500px)_and_(orientation:landscape)]:min-h-[calc(100dvh-7rem)] border-y border-white/10 shadow-[0_40px_80px_-28px_rgb(0_0_0_/_0.65)] sm:rounded-[1.75rem] sm:border sm:border-white/15 sm:ring-1 sm:ring-blue-400/25"
       }`}
       role="region"
       aria-label={`Photo capture: ${current?.label ?? "Guided"}`}
     >
-      <div className="relative shrink-0 px-4 pb-1.5 pt-3 sm:px-5 sm:pt-4">
-        <div className="flex items-center justify-between gap-3">
+      <div className="relative shrink-0 px-4 pb-1 pt-2.5 sm:px-5 sm:pt-4 [@media(max-height:500px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:500px)_and_(orientation:landscape)]:px-3 [@media(max-height:500px)_and_(orientation:landscape)]:pt-2">
+        <div className="hidden items-center justify-between gap-3 sm:flex [@media(max-height:500px)_and_(orientation:landscape)]:hidden">
           <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-500/30 to-blue-400/10 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-blue-200">
             <Sparkles className="h-3.5 w-3.5 text-signal" aria-hidden="true" />
             <span className="sm:hidden">Guided capture</span>
@@ -1054,16 +1055,21 @@ export function GuidedPhotoCapture({
             {shotIndex + 1}/{SHOTS.length}
           </p>
         </div>
-        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="h-1.5 overflow-hidden rounded-full bg-white/10 sm:mt-2.5">
           <div
             className="h-full rounded-full bg-gradient-to-r from-blue-500 to-signal transition-[width] duration-500"
             style={{ width: `${Math.max(progressPct, ((shotIndex + 1) / SHOTS.length) * 100 * 0.35)}%` }}
           />
         </div>
-        <div className="mt-3 flex items-start justify-between gap-3">
+        <div className="mt-2 flex items-start justify-between gap-3 sm:mt-3">
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-extrabold tracking-tight sm:text-xl">{current?.label}</p>
-            <p className="mt-1 line-clamp-2 text-sm leading-snug text-white/85 sm:line-clamp-none sm:leading-relaxed">
+            <p className="text-lg font-extrabold leading-tight tracking-tight sm:text-xl">
+              {current?.label}
+              <span className="ml-2 text-sm font-bold tabular-nums text-white/75 sm:hidden [@media(max-height:500px)_and_(orientation:landscape)]:inline">
+                {shotIndex + 1}/{SHOTS.length}
+              </span>
+            </p>
+            <p className={`mt-0.5 text-sm leading-snug text-white/85 sm:mt-1 sm:line-clamp-none sm:leading-relaxed [@media(max-height:500px)_and_(orientation:landscape)]:hidden ${shotIndex === 0 ? "line-clamp-1" : "line-clamp-2"}`}>
               {current?.hint}
             </p>
           </div>
@@ -1078,7 +1084,8 @@ export function GuidedPhotoCapture({
             </button>
           ) : null}
         </div>
-        <div className="mt-3">
+        {/* On phones the VIN box shows on the VIN step only, so the camera and its buttons fit on one screen. */}
+        <div className={`mt-2 sm:mt-3 ${shotIndex === 0 || message ? "" : "hidden sm:block [@media(max-height:500px)_and_(orientation:landscape)]:hidden"}`}>
           <VinField
             id={`${uid}-capture-vin`}
             value={vin}
@@ -1091,8 +1098,8 @@ export function GuidedPhotoCapture({
             dark
             label="VIN #"
             labelClassName="mb-1.5 block text-xs font-bold uppercase tracking-wide text-white"
-            helpClassName="mt-1.5 text-xs leading-relaxed text-white/85"
-            inputClassName="w-full rounded-md border border-white/60 bg-navy-900 px-3.5 py-3 text-[0.95rem] font-medium uppercase tracking-[0.14em] text-white outline-none placeholder:text-white/70 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 font-mono"
+            helpClassName={`mt-1.5 text-xs leading-relaxed text-white/85 ${vin ? "" : "hidden sm:block"} [@media(max-height:500px)_and_(orientation:landscape)]:hidden`}
+            inputClassName="w-full rounded-md border border-white/60 bg-navy-900 px-3.5 py-2.5 text-base font-medium uppercase tracking-[0.1em] sm:py-3 sm:tracking-[0.14em] text-white outline-none placeholder:text-white/70 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 font-mono"
             help="Type the VIN or scan the barcode / QR before you add photos."
           />
           {status === "error" && message ? (
@@ -1105,11 +1112,11 @@ export function GuidedPhotoCapture({
 
       {/* Full-width viewfinder; height capped so shutter controls stay visible. */}
       <div
-        className={`relative min-h-0 w-full overflow-hidden bg-black ${
+        className={`relative min-h-[9rem] w-full overflow-hidden bg-black ${
           collectMode
-            ? "mt-1 flex-1 min-h-[min(44dvh,380px)] landscape:min-h-[min(34dvh,260px)]"
-            : "mt-2 h-[min(46dvh,380px)] sm:mx-4 sm:mt-2 sm:h-auto sm:aspect-[4/3] sm:max-h-[min(56vh,520px)] sm:rounded-[1.35rem] landscape:h-[min(38dvh,280px)] landscape:sm:aspect-video"
-        }`}
+            ? "mt-1 flex-1"
+            : "mt-2 flex-1 sm:mx-4 sm:flex-none sm:aspect-[4/3] sm:max-h-[min(56vh,520px)] sm:rounded-[1.35rem]"
+        } [@media(max-height:500px)_and_(orientation:landscape)]:col-start-1 [@media(max-height:500px)_and_(orientation:landscape)]:row-start-1 [@media(max-height:500px)_and_(orientation:landscape)]:row-span-3 [@media(max-height:500px)_and_(orientation:landscape)]:m-0 [@media(max-height:500px)_and_(orientation:landscape)]:aspect-auto [@media(max-height:500px)_and_(orientation:landscape)]:max-h-none [@media(max-height:500px)_and_(orientation:landscape)]:h-full [@media(max-height:500px)_and_(orientation:landscape)]:rounded-none`}
       >
         <video
           ref={videoRef}
@@ -1148,27 +1155,27 @@ export function GuidedPhotoCapture({
 
         <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent sm:h-20" />
 
-        <p className="absolute left-3 top-3 z-10 rounded-full bg-black/55 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white backdrop-blur-md">
+        <p className="absolute left-3 top-3 z-10 rounded-full [@media(max-height:720px)]:hidden bg-black/55 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white backdrop-blur-md">
           Align with sketch
         </p>
       </div>
 
       <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
-      <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-4 sm:justify-center sm:gap-6 sm:px-5 sm:py-5">
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:justify-center sm:gap-6 sm:px-5 sm:py-5 [@media(max-height:500px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:500px)_and_(orientation:landscape)]:gap-2 [@media(max-height:500px)_and_(orientation:landscape)]:px-3 [@media(max-height:500px)_and_(orientation:landscape)]:py-2">
         <button
           type="button"
-          className="inline-flex min-h-12 !flex-1 items-center justify-center gap-2 rounded-full border border-white bg-white px-3 text-sm font-bold text-navy-950 hover:bg-blue-50 sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4"
+          className="inline-flex min-h-12 !flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white bg-white px-2 text-sm font-bold max-[374px]:text-xs text-navy-950 hover:bg-blue-50 sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4 [@media(max-height:500px)_and_(orientation:landscape)]:!flex-1 [@media(max-height:500px)_and_(orientation:landscape)]:!px-1.5"
           onClick={() => setFacingMode((m) => (m === "environment" ? "user" : "environment"))}
           aria-label="Switch camera"
         >
-          <SwitchCamera className="h-4 w-4" aria-hidden="true" />
+          <SwitchCamera className="h-4 w-4 shrink-0" aria-hidden="true" />
           Flip
         </button>
 
         <button
           type="button"
-          className="relative inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-blue-400 to-blue-700 shadow-[0_12px_40px_-8px_rgb(26_95_214_/_0.9)] ring-4 ring-white/90 transition hover:brightness-110 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:opacity-40 sm:h-[4.25rem] sm:w-[4.25rem]"
+          className="relative inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-blue-400 to-blue-700 shadow-[0_12px_40px_-8px_rgb(26_95_214_/_0.9)] ring-4 ring-white/90 transition hover:brightness-110 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:opacity-40 sm:h-[4.25rem] sm:w-[4.25rem] [@media(max-height:500px)_and_(orientation:landscape)]:h-14 [@media(max-height:500px)_and_(orientation:landscape)]:w-14"
           aria-label={`Capture ${current?.label ?? "photo"}`}
           disabled={!cameraOn || capturing || ocrBusy}
           onClick={() => void captureFromVideo()}
@@ -1176,17 +1183,17 @@ export function GuidedPhotoCapture({
           {capturing ? (
             <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
           ) : (
-            <span className="h-12 w-12 rounded-full border-[3px] border-white/40 bg-white/15 sm:h-14 sm:w-14" />
+            <span className="h-12 w-12 rounded-full border-[3px] border-white/40 bg-white/15 sm:h-14 sm:w-14 [@media(max-height:500px)_and_(orientation:landscape)]:h-10 [@media(max-height:500px)_and_(orientation:landscape)]:w-10" />
           )}
         </button>
 
         <button
           type="button"
-          className="inline-flex min-h-12 !flex-1 items-center justify-center gap-2 rounded-full border border-white bg-white px-3 text-sm font-bold text-navy-950 hover:bg-blue-50 disabled:opacity-50 sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4"
+          className="inline-flex min-h-12 !flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white bg-white px-2 text-sm font-bold max-[374px]:text-xs text-navy-950 hover:bg-blue-50 disabled:opacity-50 sm:!min-h-11 sm:!max-w-[9rem] sm:!flex-none sm:!px-4 [@media(max-height:500px)_and_(orientation:landscape)]:!flex-1 [@media(max-height:500px)_and_(orientation:landscape)]:!px-1.5"
           onClick={() => fileInputRef.current?.click()}
           disabled={capturing || ocrBusy}
         >
-          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+          <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
           Add photo
         </button>
         <input
@@ -1199,7 +1206,7 @@ export function GuidedPhotoCapture({
         />
       </div>
 
-      <div className="shrink-0 border-t border-white/10 px-3 py-3 sm:px-5 sm:py-4">
+      <div className="min-w-0 shrink-0 border-t border-white/10 px-3 py-2 sm:px-5 sm:py-4 [@media(max-height:500px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:500px)_and_(orientation:landscape)]:py-1.5">
         <ol
           className="flex gap-2.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="Photo progress"
@@ -1234,7 +1241,7 @@ export function GuidedPhotoCapture({
         {requiredDone ? (
           <button
             type="button"
-            className="btn-primary mt-3 w-full sm:mt-4"
+            className="btn-primary mt-2 w-full sm:mt-4"
             onClick={goContactOrReview}
           >
             {collectMode ? "Review photos" : "Continue to contact details"}

@@ -232,7 +232,7 @@ export function ClientReviewForm({ catalog, initialReview }: Props) {
         <div className="mt-6">
           <Field
             label="Anything else about fees, tax, or storage?"
-            placeholder="Example: keep the $85 minimum, mention tax, or stop quoting labor rates in chat."
+            placeholder="Example: mention tax, or change the 3.5% service fee."
             value={answers["posted:fees"] || ""}
             filled={isFilled(answers["posted:fees"])}
             savedAt={savedStamp("posted:fees", answers["posted:fees"] || "")}

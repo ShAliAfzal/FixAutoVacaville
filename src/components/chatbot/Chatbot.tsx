@@ -209,7 +209,9 @@ export function Chatbot() {
       const isMobile = mq.matches;
       const hideOnHandheld = handheld || isMobile || window.innerWidth <= 1024;
 
-      setShowMobileLauncher(true);
+      const camera = document.querySelector("[data-camera-capture]")?.getBoundingClientRect();
+      const cameraOnScreen = Boolean(camera && camera.top < window.innerHeight - 80 && camera.bottom > 160);
+      setShowMobileLauncher(!(hideOnHandheld && cameraOnScreen));
       if (hideOnHandheld) {
         setShowTeaserBubble(false);
         return;
@@ -242,10 +244,14 @@ export function Chatbot() {
     };
 
     update();
+    // The camera appears and disappears as the visitor moves between steps.
+    const watcher = new MutationObserver(update);
+    watcher.observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     mq.addEventListener("change", update);
     return () => {
+      watcher.disconnect();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       mq.removeEventListener("change", update);
@@ -275,6 +281,8 @@ export function Chatbot() {
   if (mobileNavOpen) return null;
 
   const hideLauncher = !showMobileLauncher && !open;
+  // Phones and small tablets: never sit on top of the camera controls.
+  if (hideLauncher) return null;
 
   function botSay(text: string, details?: string) {
     setTyping(true);

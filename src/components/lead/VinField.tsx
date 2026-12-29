@@ -131,10 +131,10 @@ export function VinField({
     setScannerOpen(false);
     const scanned = normalizeVin(result.vin);
     const current = normalizeVin(value);
-    const barcodeValid =
-      result.method === "barcode" && isValidVinFormat(scanned) && isValidVinCheckDigit(scanned);
+    // A barcode or a clear text read goes straight in when the check digit is right. Anything doubtful is confirmed below.
+    const sure = result.verified && isValidVinCheckDigit(scanned);
 
-    if (barcodeValid && (!current || current === scanned)) {
+    if (sure && (!current || current === scanned)) {
       setConfirm(null);
       setEditVin(scanned);
       setSecondConfirm(false);

@@ -51,3 +51,6 @@ public/brand/meta.json
 
 /data/
 *.db
+
+# VIN scanner files copied from node_modules on install
+/public/scan/*.wasm

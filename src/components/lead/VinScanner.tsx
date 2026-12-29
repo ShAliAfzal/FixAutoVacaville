@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, X, Zap } from "lucide-react";
-import { decodeVinPayloadsFromCanvas } from "@/lib/vinBarcode";
-import { bestVinFromPayloads } from "@/lib/vinPayload";
-import { isVinReadAbort, recognizeVinFromImage } from "@/lib/vinOcr";
+import { areaInFrame, closeLanes, grab, openLanes, readStill, wholeOf, type Area, type Lane, type Lanes } from "@/lib/scan/lanes";
+import type { ScanResult } from "@/lib/scan/vote";
 import { loadVinImage } from "@/lib/vinImage";
-import { isValidVinFormat, isValidYearCode, ocrVinCandidates } from "@/lib/vin";
 
 export type VinScanOutcome = {
   vin: string;
   method: "barcode" | "ocr";
+  /** The check digit and year code are right, and live text was read the same way in more than one frame. */
   verified: boolean;
   corrected: boolean;
   candidates: string[];
@@ -23,451 +22,288 @@ type Props = {
   onDetected: (result: VinScanOutcome) => void;
 };
 
-type Phase = "tip" | "scan" | "fallback";
+type Caps = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number }; focusMode?: string[] };
+
+const tune = (track: MediaStreamTrack, set: object) =>
+  track.applyConstraints({ advanced: [set as MediaTrackConstraintSet] }).catch(() => undefined);
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function VinScanner({ open, onClose, onDetected }: Props) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
-  const loopRef = useRef<number>(0);
-  const fallbackTimerRef = useRef<number>(0);
-  const busyRef = useRef(false);
-  const ocrHitsRef = useRef<string[]>([]);
-  const startedAtRef = useRef(0);
-  const attachGenRef = useRef(0);
-  const scanFrameRef = useRef<() => Promise<void>>(async () => undefined);
+  return open ? <ScannerDialog onClose={onClose} onDetected={onDetected} /> : null;
+}
 
-  const [phase, setPhase] = useState<Phase>("tip");
-  const [cameraLive, setCameraLive] = useState(false);
-  const [error, setError] = useState("");
-  const [torchOn, setTorchOn] = useState(false);
-  const [torchOk, setTorchOk] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null);
-  const [status, setStatus] = useState("Point the camera at the VIN.");
-  const [processing, setProcessing] = useState(false);
+function ScannerDialog({ onClose, onDetected }: Omit<Props, "open">) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const lanes = useRef<Lanes | null>(null);
+  const report = useRef(onDetected);
+  const run = useRef(0);
+  const [phase, setPhase] = useState<"starting" | "live" | "photo" | "off">("starting");
+  const [note, setNote] = useState("Starting the camera…");
+  const [torch, setTorch] = useState<boolean | null>(null);
+  const [zoom, setZoom] = useState<{ now: number; steps: number[] } | null>(null);
+
+  // The parent may re-render while scanning. That must not restart the camera.
+  useEffect(() => {
+    report.current = onDetected;
+  }, [onDetected]);
 
   const stopCamera = useCallback(() => {
-    attachGenRef.current += 1;
-    if (loopRef.current) window.clearTimeout(loopRef.current);
-    loopRef.current = 0;
-    if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
-    fallbackTimerRef.current = 0;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setCameraLive(false);
+    run.current++;
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    setTorch(null);
+    setZoom(null);
   }, []);
 
-  const close = useCallback(() => {
-    stopCamera();
-    setPhase("tip");
-    setError("");
-    setProcessing(false);
-    ocrHitsRef.current = [];
-    onClose();
-  }, [onClose, stopCamera]);
-
-  useEffect(() => {
-    if (!open) stopCamera();
-    return () => stopCamera();
-  }, [open, stopCamera]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onHide = () => {
-      if (document.visibilityState === "hidden") stopCamera();
-    };
-    const onPageHide = () => stopCamera();
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", onPageHide);
-    };
-  }, [open, stopCamera]);
-
   const finish = useCallback(
-    (result: VinScanOutcome) => {
+    (r: ScanResult, picture?: HTMLCanvasElement) => {
       stopCamera();
-      onDetected(result);
-    },
-    [onDetected, stopCamera],
-  );
-
-  const considerPayloads = useCallback(
-    (payloads: string[]) => {
-      const hit = bestVinFromPayloads(payloads);
-      if (!hit) return false;
-      const verified = hit.checkDigitOk && hit.yearCodeOk;
-      finish({
-        vin: hit.vin,
-        method: "barcode",
-        verified,
-        corrected: false,
-        candidates: [hit.vin],
+      navigator.vibrate?.(80);
+      report.current({
+        vin: r.vin,
+        method: r.method === "barcode" ? "barcode" : "ocr",
+        verified: r.verified,
+        corrected: !r.verified,
+        candidates: [r.vin],
+        cropDataUrl: r.verified ? undefined : picture?.toDataURL("image/jpeg", 0.8),
       });
-      return true;
     },
-    [finish],
+    [stopCamera],
   );
 
-  const scanFrame = useCallback(async () => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState < 2 || busyRef.current) return;
-    busyRef.current = true;
-    try {
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      if (!w || !h) return;
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, w, h);
-      const payloads = await decodeVinPayloadsFromCanvas(canvas);
-      if (considerPayloads(payloads)) return;
-
-      const elapsed = Date.now() - startedAtRef.current;
-      if (elapsed > 2500) {
-        let ocr;
-        try {
-          ocr = await recognizeVinFromImage(canvas);
-        } catch (error) {
-          if (!isVinReadAbort(error)) throw error;
-          ocrHitsRef.current = [];
-          if (Date.now() - startedAtRef.current >= 10000) {
-            setPhase("fallback");
-            setStatus("VIN reading stopped after 15 seconds. Take a photo, upload an image, or enter the VIN manually.");
-          }
-          return;
-        }
-        if (ocr.vin) {
-          const prev = ocrHitsRef.current;
-          const next = prev[prev.length - 1] === ocr.vin ? [...prev, ocr.vin] : [ocr.vin];
-          ocrHitsRef.current = next;
-          if (next.length >= 2) {
-            const candidates = ocr.candidates.length ? ocr.candidates : ocrVinCandidates(ocr.vin);
-            finish({
-              vin: ocr.vin,
-              method: "ocr",
-              verified: false,
-              corrected: ocr.corrected || candidates.length > 1,
-              candidates: candidates.length ? candidates : [ocr.vin],
-              cropDataUrl: ocr.cropDataUrl,
-            });
-            return;
-          }
-        } else {
-          ocrHitsRef.current = [];
-        }
-      }
-
-      if (Date.now() - startedAtRef.current >= 10000) {
-        setPhase("fallback");
-        setStatus("Still scanning. Take a photo, upload an image, or enter the VIN manually.");
-      }
-    } finally {
-      busyRef.current = false;
-    }
-  }, [considerPayloads, finish]);
-
-  scanFrameRef.current = scanFrame;
-
-  const startCamera = useCallback(async () => {
-    setError("");
-    if (!window.isSecureContext) {
-      setError("VIN scanning needs a secure HTTPS connection. You can still type the VIN.");
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("This browser cannot open the camera. Upload a photo or type the VIN.");
-      return;
-    }
-    try {
+  const start = useCallback(async () => {
+    stopCamera();
+    const mine = run.current;
+    const alive = () => run.current === mine;
+    setPhase("starting");
+    setNote("Starting the camera…");
+    const fail = (text: string) => {
+      if (!alive()) return;
       stopCamera();
-      const stream = await navigator.mediaDevices.getUserMedia({
+      setPhase("off");
+      setNote(text);
+    };
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      return fail("Live scanning needs a secure (https) page. Take a photo of the VIN instead.");
+    }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } },
       });
-      streamRef.current = stream;
-      const track = stream.getVideoTracks()[0];
-      const caps = track.getCapabilities?.() as MediaTrackCapabilities & {
-        torch?: boolean;
-        zoom?: { min: number; max: number };
-        focusMode?: string[];
-      };
-      const advanced: MediaTrackConstraintSet[] = [];
-      if (caps?.focusMode?.includes("continuous")) {
-        advanced.push({ focusMode: "continuous" } as MediaTrackConstraintSet);
+      if (!alive()) return s.getTracks().forEach((t) => t.stop());
+      stream.current = s;
+      const el = video.current!;
+      el.srcObject = s;
+      await el.play();
+      const track = s.getVideoTracks()[0];
+      const caps = (track.getCapabilities?.() || {}) as Caps;
+      if (caps.focusMode?.includes("continuous")) await tune(track, { focusMode: "continuous" });
+      if (caps.torch) setTorch(false);
+      if (caps.zoom && caps.zoom.max >= 2) {
+        // Phones cannot focus very close. A little zoom lets people hold back and stay sharp.
+        await tune(track, { zoom: 2 });
+        setZoom({ now: 2, steps: [1, 2, 3].filter((z) => z >= caps.zoom!.min && z <= caps.zoom!.max) });
       }
-      if (advanced.length) {
-        await track.applyConstraints({ advanced }).catch(() => undefined);
-      }
-      setTorchOk(Boolean(caps?.torch));
-      if (caps?.zoom && caps.zoom.max > caps.zoom.min) {
-        setZoomRange({ min: caps.zoom.min, max: caps.zoom.max });
-        setZoom(caps.zoom.min);
-      } else {
-        setZoomRange(null);
-      }
-      startedAtRef.current = Date.now();
-      setCameraLive(true);
-      setPhase("scan");
-      setStatus("Hold steady. Scanning barcode, QR, and printed VIN.");
     } catch (err) {
       const name = err instanceof DOMException ? err.name : "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setError("Camera permission was denied. Allow the camera, upload a photo, or type the VIN.");
-      } else if (name === "NotFoundError" || name === "OverconstrainedError") {
-        setError("No camera was found. Upload a photo or type the VIN.");
-      } else {
-        setError("The camera could not start. Upload a photo or type the VIN.");
-      }
+      return fail(
+        name === "NotAllowedError"
+          ? "Camera access is blocked. Allow it in your browser settings, or take a photo instead."
+          : "The camera did not start. Take a photo of the VIN instead.",
+      );
     }
-  }, [stopCamera]);
+    if (!alive()) return;
+    setPhase("live");
+    setNote("Fit the VIN, barcode or QR code inside the frame.");
+
+    const { code, text } = lanes.current!;
+    const area = (grow: number) => {
+      const v = video.current;
+      if (!v || v.readyState < 2 || !v.videoWidth || !frame.current) return null;
+      return areaInFrame(v, v.getBoundingClientRect(), frame.current.getBoundingClientRect(), grow);
+    };
+    const watch = async (lane: Lane, look: (turn: number) => { a: Area | null; max: number }) => {
+      if (!(await lane.ready)) return;
+      const canvas = document.createElement("canvas");
+      for (let turn = 0; alive(); turn++) {
+        const { a, max } = look(turn);
+        if (!a) {
+          await pause(80);
+          continue;
+        }
+        const { result, seen } = await lane.ask("live", grab(canvas, video.current!, a, max));
+        if (!alive()) return;
+        if (result) return finish(result, canvas);
+        if (seen) setNote("Reading the VIN. Hold still…");
+        await pause(30);
+      }
+    };
+    void watch(code, (turn) => ({ a: area(turn % 2 ? 0.35 : 0.08), max: turn % 4 === 3 ? 700 : 1600 }));
+    void watch(text, () => ({ a: area(0.1), max: 1600 }));
+    setTimeout(() => {
+      if (alive()) setNote("Not reading? Tilt to avoid glare, move back if it is blurry, or press the round button.");
+    }, 9000);
+  }, [finish, stopCamera]);
 
   useEffect(() => {
-    if (!open || !cameraLive) return;
-
-    const gen = attachGenRef.current;
-    let cancelled = false;
-    let mountTries = 0;
-    fallbackTimerRef.current = window.setTimeout(() => {
-      if (cancelled || attachGenRef.current !== gen) return;
-      setPhase("fallback");
-      setStatus("Still scanning. Take a photo, upload an image, or enter the VIN manually.");
-    }, 10000);
-
-    const attach = async () => {
-      const video = videoRef.current;
-      const stream = streamRef.current;
-      if (!video || !stream) {
-        if (!cancelled && mountTries < 20) {
-          mountTries += 1;
-          loopRef.current = window.setTimeout(() => void attach(), 50);
-        }
-        return;
-      }
-      video.srcObject = stream;
-      video.muted = true;
-      video.setAttribute("playsinline", "true");
-      try {
-        await video.play();
-      } catch {
-        if (!cancelled && attachGenRef.current === gen) {
-          setStatus("The camera preview could not start. Take a photo, upload an image, or enter the VIN manually.");
-          setPhase("fallback");
-        }
-        return;
-      }
-      if (cancelled || attachGenRef.current !== gen) return;
-
-      const tick = () => {
-        void scanFrameRef.current().finally(() => {
-          if (!cancelled && streamRef.current && attachGenRef.current === gen) {
-            loopRef.current = window.setTimeout(tick, 280);
-          }
-        });
-      };
-      loopRef.current = window.setTimeout(tick, 300);
+    const el = dialog.current!;
+    el.showModal();
+    const opened = openLanes();
+    lanes.current = opened;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the camera starts when the scanner opens
+    void start();
+    const hide = () => {
+      if (!document.hidden || !stream.current) return;
+      stopCamera();
+      setPhase("off");
+      setNote("The camera is paused.");
     };
-
-    void attach();
+    document.addEventListener("visibilitychange", hide);
     return () => {
-      cancelled = true;
-      if (loopRef.current) window.clearTimeout(loopRef.current);
-      loopRef.current = 0;
-      if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
-      fallbackTimerRef.current = 0;
+      document.removeEventListener("visibilitychange", hide);
+      stopCamera();
+      closeLanes(opened);
+      el.close();
     };
-  }, [cameraLive, open]);
+  }, [start, stopCamera]);
 
-  async function processFile(file: File) {
-    setProcessing(true);
-    setStatus("Reading the full-resolution photo…");
-    try {
-      const canvas = await loadVinImage(file);
-      const payloads = await decodeVinPayloadsFromCanvas(canvas);
-      if (considerPayloads(payloads)) return;
-      const ocr = await recognizeVinFromImage(canvas, { guide: false });
-      if (ocr.vin && isValidVinFormat(ocr.vin)) {
-        finish({
-          vin: ocr.vin,
-          method: ocr.method === "barcode" ? "barcode" : "ocr",
-          verified: ocr.method === "barcode" && ocr.checkDigitOk && isValidYearCode(ocr.vin),
-          corrected: ocr.corrected || ocr.candidates.length > 1,
-          candidates: ocr.candidates.length ? ocr.candidates : [ocr.vin],
-          cropDataUrl: ocr.cropDataUrl,
-        });
-        return;
-      }
-      setStatus("No 17-character VIN found. Retake the photo, upload another image, or enter the VIN manually.");
-      setPhase("fallback");
-    } catch (error) {
-      if (isVinReadAbort(error)) {
-        setStatus("VIN reading stopped after 15 seconds. Take a photo, upload an image, or enter the VIN manually.");
-        setPhase("fallback");
-        return;
-      }
-      setStatus("That photo could not be read. Try another image or type the VIN.");
-    } finally {
-      setProcessing(false);
-    }
+  async function read(picture: HTMLCanvasElement, areas?: Area[]) {
+    const mine = run.current;
+    setPhase("photo");
+    setNote("Reading the photo…");
+    const result = await readStill(lanes.current!, picture, areas);
+    if (run.current !== mine) return;
+    if (result) return finish(result, picture);
+    setPhase("off");
+    setNote("No VIN found in that photo. Get closer, avoid glare, and keep all 17 characters in view.");
   }
 
-  async function toggleTorch() {
-    const track = streamRef.current?.getVideoTracks()[0];
-    if (!track) return;
-    const next = !torchOn;
-    try {
-      await track.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] });
-      setTorchOn(next);
-    } catch {
-      setTorchOk(false);
-    }
+  async function shutter() {
+    const v = video.current!;
+    const near = areaInFrame(v, v.getBoundingClientRect(), frame.current!.getBoundingClientRect(), 0.15);
+    const still = document.createElement("canvas");
+    grab(still, v, { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight }, 4000);
+    stopCamera();
+    await read(still, [near, wholeOf(still)]);
   }
 
-  async function onZoom(value: number) {
-    setZoom(value);
-    const track = streamRef.current?.getVideoTracks()[0];
-    if (!track) return;
-    await track.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] }).catch(() => undefined);
+  async function fromFile(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    stopCamera();
+    const mine = run.current;
+    setPhase("photo");
+    setNote("Opening the photo…");
+    const picture = await loadVinImage(file).catch(() => null);
+    if (run.current !== mine) return;
+    if (picture) return read(picture);
+    setPhase("off");
+    setNote("That photo could not be opened. Try another image or type the VIN.");
   }
 
-  if (!open) return null;
+  const track = () => stream.current?.getVideoTracks()[0];
+  const live = phase === "live" || phase === "starting";
+  const tool = "inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/70 px-4 text-sm font-bold";
+  const side = "relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 text-base font-bold underline underline-offset-4";
+  const fileInput = "absolute inset-0 w-full cursor-pointer opacity-0";
 
   return (
-    <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-navy-950/70 p-3 sm:items-center"
+    <dialog
+      ref={dialog}
       data-chat-keep-open
       data-vin-scanner
-      role="dialog"
-      aria-modal="true"
       aria-label="Scan VIN"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className="m-0 hidden h-dvh max-h-none w-screen max-w-none flex-col justify-between overflow-hidden border-0 bg-navy-950 p-0 text-white open:flex"
     >
-      <div className="flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-paper shadow-lift">
-        <div className="flex items-center justify-between bg-navy-950 px-4 py-3 text-white">
-          <p className="text-sm font-extrabold">Scan VIN</p>
-          <button
-            type="button"
-            onClick={close}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10"
-            aria-label="Close VIN scanner"
-          >
-            <X className="h-5 w-5" />
+      <video ref={video} muted playsInline autoPlay hidden={!live} className="absolute inset-0 h-full w-full object-cover" />
+      <div className="relative z-10 flex items-center justify-between bg-navy-950/80 px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+        <p className="text-base font-extrabold">Scan VIN</p>
+        <button type="button" onClick={onClose} aria-label="Close VIN scanner" className="inline-flex h-12 w-12 items-center justify-center rounded-xl hover:bg-white/10">
+          <X className="h-6 w-6" />
+        </button>
+      </div>
+      {live ? (
+        <div
+          ref={frame}
+          className="relative z-0 m-auto h-[clamp(130px,25dvh,240px)] w-[min(92vw,760px)] rounded-2xl border-[3px] border-signal shadow-[0_0_0_200vmax_rgb(0_0_0/0.45)]"
+        />
+      ) : null}
+      <div className="relative z-10 bg-navy-950/85 px-5 pb-[calc(1.1rem+env(safe-area-inset-bottom))] pt-3 text-center">
+        <p role="status" className="grid min-h-12 place-items-center text-base font-semibold">
+          {note}
+        </p>
+        <div className="mt-1 flex min-h-11 justify-center gap-3">
+          {live && zoom ? (
+            <button
+              type="button"
+              className={tool}
+              onClick={() => {
+                const now = zoom.steps[(zoom.steps.indexOf(zoom.now) + 1) % zoom.steps.length];
+                const t = track();
+                if (t) void tune(t, { zoom: now });
+                setZoom({ ...zoom, now });
+              }}
+            >
+              Zoom {zoom.now}×
+            </button>
+          ) : null}
+          {live && torch !== null ? (
+            <button
+              type="button"
+              className={tool}
+              aria-pressed={torch}
+              onClick={() => {
+                const t = track();
+                if (t) void tune(t, { torch: !torch });
+                setTorch(!torch);
+              }}
+            >
+              <Zap className="h-4 w-4" />
+              {torch ? "Torch off" : "Torch on"}
+            </button>
+          ) : null}
+          {phase === "off" ? (
+            <button type="button" className={tool} onClick={() => void start()}>
+              Try live scan
+            </button>
+          ) : null}
+        </div>
+        <div className="mt-3 grid min-h-[5.25rem] grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <label className={side}>
+            <ImagePlus className="h-5 w-5" />
+            Upload
+            <input type="file" accept="image/*,.heic,.heif" className={fileInput} onChange={(e) => void fromFile(e.target)} />
+          </label>
+          {phase === "live" ? (
+            <button
+              type="button"
+              aria-label="Take the picture"
+              onClick={() => void shutter()}
+              className="h-[4.75rem] w-[4.75rem] rounded-full border-[5px] border-navy-950 bg-white ring-4 ring-white"
+            />
+          ) : phase === "off" ? (
+            <label className="btn-primary relative cursor-pointer">
+              <Camera className="h-5 w-5" />
+              Take a photo
+              <input type="file" accept="image/*,.heic,.heif" capture="environment" className={fileInput} onChange={(e) => void fromFile(e.target)} />
+            </label>
+          ) : (
+            <Loader2 className="h-11 w-11 animate-spin" aria-hidden="true" />
+          )}
+          <button type="button" className={side} onClick={onClose}>
+            Type it
           </button>
         </div>
-
-        <div className="space-y-4 overflow-y-auto p-4">
-          {phase === "tip" ? (
-            <>
-              <p className="text-sm leading-relaxed text-slate-700">
-                The VIN is usually in one of two places:
-              </p>
-              <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
-                <li>Driver-side door jamb label. This is best, and it often has a barcode.</li>
-                <li>Driver-side dashboard, seen through the windshield.</li>
-              </ul>
-              {error ? (
-                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="alert">
-                  {error}
-                </p>
-              ) : null}
-              <button type="button" className="btn-primary w-full" onClick={() => void startCamera()}>
-                <Camera className="h-4 w-4" />
-                Open camera
-              </button>
-              <button type="button" className="btn-ghost-dark w-full" onClick={close}>
-                Enter manually
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="relative overflow-hidden rounded-2xl bg-black">
-                <video ref={videoRef} className="aspect-[4/3] w-full object-contain" muted playsInline autoPlay />
-                <div className="pointer-events-none absolute inset-x-[6%] top-[28%] h-[44%] rounded-xl border-2 border-signal/90" />
-              </div>
-              <canvas ref={canvasRef} className="hidden" />
-              <p className="text-sm text-slate-700" role="status">
-                {processing ? "Reading photo…" : status}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {torchOk ? (
-                  <button type="button" className="btn-ghost-dark" onClick={() => void toggleTorch()}>
-                    <Zap className="h-4 w-4" />
-                    {torchOn ? "Torch off" : "Torch on"}
-                  </button>
-                ) : null}
-                {zoomRange ? (
-                  <label className="flex min-w-[10rem] flex-1 items-center gap-2 text-xs font-semibold text-navy-900">
-                    Zoom
-                    <input
-                      type="range"
-                      min={zoomRange.min}
-                      max={zoomRange.max}
-                      step="0.1"
-                      value={zoom}
-                      onChange={(e) => void onZoom(Number(e.target.value))}
-                      className="w-full"
-                    />
-                  </label>
-                ) : null}
-              </div>
-              {phase === "fallback" ? (
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <button type="button" className="btn-primary" onClick={() => photoRef.current?.click()}>
-                    Take photo
-                  </button>
-                  <button type="button" className="btn-ghost-dark" onClick={() => fileRef.current?.click()}>
-                    <ImagePlus className="h-4 w-4" />
-                    Upload image
-                  </button>
-                  <button type="button" className="btn-ghost-dark" onClick={close}>
-                    Enter manually
-                  </button>
-                </div>
-              ) : null}
-              {processing ? (
-                <p className="flex items-center gap-2 text-sm font-semibold text-navy-900">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Processing full-resolution image
-                </p>
-              ) : null}
-            </>
-          )}
-        </div>
-        <input
-          ref={photoRef}
-          type="file"
-          accept="image/*,.heic,.heif"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void processFile(file);
-          }}
-        />
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*,.heic,.heif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void processFile(file);
-          }}
-        />
       </div>
-    </div>
+    </dialog>
   );
 }
