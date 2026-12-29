@@ -1,9 +1,13 @@
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readBarcodes } from "zxing-wasm/reader";
+import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import sharp from "sharp";
 import { extractVinFromPayload } from "@/lib/vinPayload";
+
+// Use the installed copy, so the test does not need the internet.
+const wasm = readFileSync(path.resolve(__dirname, "../../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"));
+prepareZXingModule({ overrides: { wasmBinary: wasm.buffer as ArrayBuffer } });
 
 const dir = path.resolve(__dirname, "../../tests/fixtures/vin");
 

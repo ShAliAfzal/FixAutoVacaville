@@ -27,7 +27,7 @@ import { getAttribution } from "@/lib/tracker";
 import { compressImageFile } from "@/lib/imageCompress";
 import { business } from "@/lib/site";
 import { isValidVinCheckDigit, isValidVinFormat, normalizeVin } from "@/lib/vin";
-import { isVinReadAbort, recognizeVinFromImage } from "@/lib/vinOcr";
+import { isVinReadAbort, recognizeVinFromImage, VIN_READ_TIMEOUT_MS } from "@/lib/vinOcr";
 import { VinField } from "@/components/lead/VinField";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -359,9 +359,9 @@ export function GuidedPhotoCapture({
       setOcrSecondConfirm(false);
     }
     setPhase("vin");
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+    const timeoutId = window.setTimeout(() => controller.abort(), VIN_READ_TIMEOUT_MS);
     try {
-      const result = await recognizeVinFromImage(file, { guide: false, signal: controller.signal });
+      const result = await recognizeVinFromImage(file, { signal: controller.signal });
       if (job !== vinJobRef.current) return;
       if (
         keepManual ||
@@ -404,7 +404,7 @@ export function GuidedPhotoCapture({
       if (isVinReadAbort(error) || controller.signal.aborted) {
         setOcrTimedOut(true);
         setVinSource((current) => current || "manual");
-        setOcrNote("VIN reading stopped after 15 seconds. Enter the VIN manually or retake the photo.");
+        setOcrNote("VIN reading took too long. Enter the VIN manually or retake the photo.");
         return;
       }
       setVin("");
@@ -749,7 +749,7 @@ export function GuidedPhotoCapture({
               className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950"
               role="status"
             >
-              VIN reading stopped after 15 seconds. Enter the VIN manually or retake the photo.
+              VIN reading took too long. Enter the VIN manually or retake the photo.
             </p>
           ) : null}
           {!ocrBusy && vinSource === "manual" && !vin ? (
