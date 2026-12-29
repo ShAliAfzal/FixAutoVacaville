@@ -12,11 +12,6 @@ export type ServicePrice = {
   aliases: string[];
 };
 
-export const PRICE_LIST_NOTES = [
-  "Vehicle left over night will be Charged Posted Storage.",
-  "Rate subject to change with out notice, Rates listed are base price without cert and tax. Storage will be charged as posted. Additional 3.5% service fee. Updated 2/1/2026",
-] as const;
-
 export const SERVICE_PRICES: ServicePrice[] = [
   {
     id: "diagnostic",

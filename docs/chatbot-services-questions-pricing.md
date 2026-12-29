@@ -24,7 +24,7 @@ The page is private and not indexed. Search engines are told not to index or fol
 
 ## Posted prices the chat can quote
 
-From `General Price list.docx`, updated 2/1/2026, with the client review corrections of 12/24/2026. Amounts are base prices without cert and tax. Additional 3.5% service fee.
+From `General Price list.docx`, updated 2/1/2026, with the client review corrections of 12/24/2026. Amounts are base prices without cert and tax, plus a 3.5% service fee. At the client's request, the chat does not mention fees, tax, or storage.
 
 | Service | Posted price |
 |---------|--------------|

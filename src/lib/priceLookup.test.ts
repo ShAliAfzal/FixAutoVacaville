@@ -9,7 +9,6 @@ describe("chatbot price replies", () => {
     expect(oil.kind).toBe("one");
     expect(oil.text).toContain("Regular starts at $85 and up");
     expect(oil.text).not.toMatch(/\$65|[Ss]ynthetic|[Mm]inimum/);
-    expect(oil.details).not.toMatch(/[Mm]inimum/);
   });
 
   it("quotes the selected service price when the customer asks how much", () => {
@@ -76,7 +75,8 @@ describe("chatbot price replies", () => {
     "diagnostic", "smog", "safety check", "detailing", "towing",
   ])("leaves the fee and tax line out of the answer for: %s", (service) => {
     const reply = priceReplyForQuery(`how much is ${service}`, phone);
-    expect(reply.text).not.toMatch(/minimum|service fee|3\.5%|\btax\b|certificate/i);
+    expect(reply.text).not.toMatch(/minimum|service fee|3\.5%|\btax\b|certificate|storage/i);
+    expect(reply).not.toHaveProperty("details");
   });
 
   it("does not dump the full price list for a general how much question", () => {

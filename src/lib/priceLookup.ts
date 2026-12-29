@@ -1,7 +1,6 @@
 import {
   CHATBOT_SERVICE_OFFERS,
   CHATBOT_SERVICE_PRICE_IDS,
-  PRICE_LIST_NOTES,
   SERVICE_PRICES,
   type ServicePrice,
 } from "@/data/servicePrices";
@@ -301,17 +300,14 @@ export function shouldQuotePriceLoose(text: string): boolean {
 }
 
 export type PriceReply =
-  | { kind: "one"; text: string; details: string; item: ServicePrice }
-  | { kind: "many"; text: string; details: string; items: ServicePrice[] }
-  | { kind: "none"; text: string; details: string };
-
-export const PRICE_DETAILS = PRICE_LIST_NOTES.join(" ");
+  | { kind: "one"; text: string; item: ServicePrice }
+  | { kind: "many"; text: string; items: ServicePrice[] }
+  | { kind: "none"; text: string };
 
 function noneReply(shopPhone: string): PriceReply {
   return {
     kind: "none",
     text: `Pricing depends on the vehicle and the work needed, so I cannot quote it in chat. I can take your request and the shop will follow up, or you can call ${shopPhone}.`,
-    details: "",
   };
 }
 
@@ -324,7 +320,6 @@ export function priceReplyForSelectedService(serviceId: string, shopPhone: strin
     return {
       kind: "none",
       text: `${offer} I can take your request and the shop will follow up, or you can call ${shopPhone}.`,
-      details: "",
     };
   }
   return noneReply(shopPhone);
@@ -336,7 +331,6 @@ function replyForItems(items: ServicePrice[], shopPhone: string): PriceReply {
       kind: "one",
       item: items[0],
       text: spokenListedPrice(items[0]),
-      details: PRICE_DETAILS,
     };
   }
   if (items.length > 1) {
@@ -344,7 +338,6 @@ function replyForItems(items: ServicePrice[], shopPhone: string): PriceReply {
       kind: "many",
       items,
       text: `Which service do you mean?\n${items.map((item) => `• ${spokenListedPrice(item)}`).join("\n")}`,
-      details: PRICE_DETAILS,
     };
   }
   return noneReply(shopPhone);

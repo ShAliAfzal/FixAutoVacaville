@@ -52,7 +52,7 @@ function getHandheldSnapshot() {
   return window.matchMedia("(max-width: 1024px), ((hover: none) and (pointer: coarse))").matches;
 }
 
-type Msg = { role: "bot" | "user"; text: string; details?: string };
+type Msg = { role: "bot" | "user"; text: string };
 
 type Step =
   | "greeting"
@@ -284,10 +284,10 @@ export function Chatbot() {
   // Phones and small tablets: never sit on top of the camera controls.
   if (hideLauncher) return null;
 
-  function botSay(text: string, details?: string) {
+  function botSay(text: string) {
     setTyping(true);
     setTimeout(() => {
-      setMsgs((m) => [...m, { role: "bot", text, details }]);
+      setMsgs((m) => [...m, { role: "bot", text }]);
       setTyping(false);
     }, 420);
   }
@@ -302,7 +302,7 @@ export function Chatbot() {
     const reply = priceReplyForQuery(text, business.phone, serviceId);
     setMsgs((m) => [...m, { role: "user", text }]);
     setInput("");
-    botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
+    botSay(`${reply.text}\n\n${currentQuestionText()}`);
   }
 
   function openChat() {
@@ -453,7 +453,7 @@ export function Chatbot() {
       setInput("");
       if (isPriceQuestion(text)) {
         const reply = priceReplyForQuery(text, business.phone, serviceId);
-        botSay(`${reply.text}\n\n${currentQuestionText()}`, reply.details || undefined);
+        botSay(`${reply.text}\n\n${currentQuestionText()}`);
       } else {
         botSay("Choose a service above to get started.");
       }
@@ -703,12 +703,6 @@ export function Chatbot() {
                   }`}
                 >
                   {m.text}
-                  {m.details ? (
-                    <details className="mt-2 text-xs leading-relaxed text-slate-600">
-                      <summary className="cursor-pointer font-bold text-navy-900">Details</summary>
-                      <p className="mt-1">{m.details}</p>
-                    </details>
-                  ) : null}
                 </div>
               </div>
             ))}
