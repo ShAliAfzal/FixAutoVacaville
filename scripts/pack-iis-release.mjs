@@ -69,6 +69,7 @@ mkdirSync(join(outDir, "scripts"), { recursive: true });
 for (const f of [
   "seed-local-seo-blog-posts.mjs",
   "seed-seo-posts.mjs",
+  "seed-week-1-blog-posts.mjs",
   "migrate-sqlite-to-sqlserver.mjs",
 ]) {
   const src = join(root, "scripts", f);

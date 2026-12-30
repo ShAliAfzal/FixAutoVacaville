@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 export function slugifyHeading(text: string): string {
@@ -39,7 +40,28 @@ export function splitContentAndFaqs(content: string): { body: string; faqs: Pars
   return { body, faqs };
 }
 
-/** Minimal safe markdown-ish renderer for blog content (headings, paragraphs, lists, bold, links). */
+export type ParsedImage = { alt: string; src: string; caption?: string };
+
+/** Parse a block that is only an image: `![alt](/images/x.jpg "Optional caption")`. Site images only. */
+export function parseImageBlock(block: string): ParsedImage | null {
+  const match = block.trim().match(/^!\[([^\]]*)\]\((\/images\/[^\s)]+)(?:\s+"([^"]*)")?\)$/);
+  if (!match) return null;
+  const [, alt, src, caption] = match;
+  return { alt, src, ...(caption ? { caption } : {}) };
+}
+
+export type ParsedTable = { header: string[]; rows: string[][] };
+
+/** Parse a pipe table block (header row, `|---|` divider, body rows). */
+export function parseTableBlock(block: string): ParsedTable | null {
+  const lines = block.trim().split("\n").map((l) => l.trim());
+  if (lines.length < 3 || !lines.every((l) => l.startsWith("|") && l.endsWith("|"))) return null;
+  const cells = (line: string) => line.slice(1, -1).split("|").map((c) => c.trim());
+  if (!cells(lines[1]).every((c) => /^:?-{3,}:?$/.test(c))) return null;
+  return { header: cells(lines[0]), rows: lines.slice(2).map(cells) };
+}
+
+/** Minimal safe markdown-ish renderer for blog content (headings, paragraphs, lists, tables, images, bold, links). */
 export function renderSimpleMarkdown(content: string): ReactNode[] {
   const blocks = content
     .replace(/\r\n/g, "\n")
@@ -64,6 +86,57 @@ export function renderSimpleMarkdown(content: string): ReactNode[] {
         <h3 key={i} id={id} className="mt-8 scroll-mt-28 text-xl font-extrabold text-navy-900">
           {inline(text)}
         </h3>
+      );
+    }
+    const image = parseImageBlock(trimmed);
+    if (image) {
+      return (
+        <figure key={i} className="mt-8">
+          <Image
+            src={image.src}
+            alt={image.alt}
+            width={1200}
+            height={900}
+            sizes="(min-width: 1024px) 768px, 100vw"
+            className="h-auto w-full rounded-2xl"
+          />
+          {image.caption && (
+            <figcaption className="mt-3 text-sm text-slate-600">{image.caption}</figcaption>
+          )}
+        </figure>
+      );
+    }
+    const table = parseTableBlock(trimmed);
+    if (table) {
+      return (
+        <div key={i} className="mt-6 overflow-x-auto rounded-2xl border border-line">
+          <table className="w-full border-collapse text-left text-sm text-slate-600 sm:text-base">
+            <thead className="bg-mist text-navy-900">
+              <tr>
+                {table.header.map((c, j) =>
+                  c ? (
+                    <th key={j} scope="col" className="px-3 py-3 sm:px-4 font-bold">
+                      {inline(c)}
+                    </th>
+                  ) : (
+                    <td key={j} className="px-3 py-3 sm:px-4" />
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, r) => (
+                <tr key={r} className="border-t border-line align-top">
+                  {row.map((c, j) => (
+                    <td key={j} className="px-3 py-3 sm:px-4">
+                      {inline(c)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       );
     }
     if (trimmed.split("\n").every((l) => l.trim().startsWith("- "))) {

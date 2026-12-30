@@ -135,7 +135,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
         <Section tone="paper" labelledBy="article-body">
           <div className="container-x grid gap-12 lg:grid-cols-[1fr_280px]">
-            <div id="article-body" className="max-w-3xl">
+            <div id="article-body" className="min-w-0 max-w-3xl">
               {renderSimpleMarkdown(body)}
 
               {faqs.length > 0 && (
